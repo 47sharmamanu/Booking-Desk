@@ -1,0 +1,1005 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<script src="bridge.js"></script>
+<title>Booking Desk</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800&display=swap">
+<style>
+/* Light-only host-app look: white canvas, #222 type, #717171 secondary, #DDDDDD hairlines,
+   12px radii, pink accent and gradient primary button, outlined inputs with inset labels,
+   bottom tab bar with pink active state. Deliberately single-theme. */
+:root{
+  color-scheme:light;
+  --bg:#ffffff; --surface:#ffffff; --soft:#f7f7f7; --line:#ebebeb; --line2:#dddddd; --field:#b0b0b0;
+  --fg:#222222; --muted:#717171; --faint:#b0b0b0;
+  --accent:#ff385c; --accent-dark:#e00b41; --accent-ink:#ffffff; --accent-soft:#fff0f3;
+  --grad:linear-gradient(to right,#e61e4d 0%,#e31c5f 50%,#d70466 100%);
+  --hiv:#e31c5f; --mog:#00a699;
+  --ok:#008a05; --ok-bg:#ecf8ee; --warn:#b4690e; --warn-bg:#fff8f0; --bad:#c13515; --bad-bg:#fff4f2;
+  --shadow:0 6px 16px rgba(0,0,0,.12); --shadow-sm:0 1px 2px rgba(0,0,0,.08),0 4px 12px rgba(0,0,0,.05);
+  --f:"Nunito Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+}
+*{box-sizing:border-box}
+html{background:#ffffff}
+body{background:var(--bg);color:var(--fg);font-family:var(--f);font-size:16px;line-height:1.4;-webkit-font-smoothing:antialiased;
+  padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px));
+  padding-block:8px calc(96px + env(safe-area-inset-bottom,0px))}
+@media (max-width:420px){body{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}}
+.app{max-width:760px;margin-inline:auto}
+.screen{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;padding-top:24px}
+.screen > *, .screen > * > *{min-width:0}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+h1{font-size:2rem;font-weight:800;letter-spacing:-.02em;margin:0;line-height:1.15;text-wrap:balance}
+h2{font-size:1.375rem;font-weight:700;letter-spacing:-.01em;margin:0;line-height:1.25;text-wrap:balance}
+h3{font-size:1rem;font-weight:700;margin:0}
+.sub{color:var(--muted);margin:6px 0 0;font-size:1rem}
+.rule{height:1px;background:var(--line2);border:0;margin:0}
+.iconbtn{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid var(--line2);background:var(--surface);color:var(--fg);display:grid;place-items:center;cursor:pointer;padding:0}
+.iconbtn:hover{border-color:var(--fg)}
+.iconbtn svg{width:16px;height:16px}
+.iconbtn.plain{border:0}
+.iconbtn.plain:hover{background:var(--soft)}
+.iconbtn.spin svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sync{font-size:.75rem;color:var(--muted)}
+.sync.bad{color:var(--bad)}
+
+/* chips: outlined pills; selected = 2px dark ring on light grey, like the host Today tab */
+.chips{display:flex;gap:8px;overflow-x:auto;padding:3px 3px 8px;margin:-3px -3px 0;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;font:inherit;font-size:.875rem;font-weight:600;border:1px solid var(--line2);background:var(--surface);color:var(--fg);border-radius:999px;padding:9px 16px;cursor:pointer;white-space:nowrap}
+.chip:hover{border-color:var(--fg)}
+.chip[aria-pressed="true"]{border-color:var(--fg);box-shadow:inset 0 0 0 1px var(--fg);background:var(--soft)}
+.chip .n{font-weight:400;margin-left:2px}
+.monthbar{display:flex;align-items:center;gap:6px}
+.monthbar .label{font-weight:700;font-size:1rem;min-width:8.5em;text-align:center}
+
+/* cards & insights */
+.card{background:var(--surface);border:1px solid var(--line2);border-radius:12px;padding:24px}
+@media (max-width:420px){.card{padding:20px}}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (min-width:620px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.kpi{background:var(--surface);border:1px solid var(--line2);border-radius:12px;padding:16px;min-width:0}
+.kpi .k{font-size:.875rem;color:var(--muted)}
+.kpi .v{font-size:1.5rem;font-weight:800;letter-spacing:-.02em;margin-top:4px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.kpi .d{font-size:.8rem;color:var(--muted);margin-top:4px}
+.kpi .d.up{color:var(--ok)} .kpi .d.down{color:var(--bad)}
+.kpi.hero{grid-column:1/-1;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;border:0;border-radius:0;padding:0 0 4px}
+.kpi.hero .v{font-size:2.5rem;line-height:1.1}
+.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:420px){.split{grid-template-columns:minmax(0,1fr)}}
+.flatcard{border:1px solid var(--line2);border-radius:12px;padding:16px;display:grid;gap:10px;min-width:0}
+.flatcard .name{display:flex;align-items:center;gap:8px;font-weight:700}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--hiv)}
+.dot.mog{background:var(--mog)}
+.bar{height:6px;border-radius:999px;background:var(--line);overflow:hidden}
+.bar span{display:block;height:100%;border-radius:999px;background:var(--hiv)}
+.bar.mog span{background:var(--mog)}
+.rowkv{display:flex;justify-content:space-between;gap:8px;font-size:.9rem;color:var(--muted)}
+.rowkv b{color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
+
+/* reservation cards */
+.stack{display:grid;gap:12px}
+.bk{display:grid;background:var(--surface);border:1px solid var(--line2);border-radius:12px;min-width:0;box-shadow:var(--shadow-sm);transition:box-shadow .15s;overflow:hidden}
+.bk:hover{box-shadow:var(--shadow)}
+.bkmain{display:flex;gap:16px;align-items:center;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;padding:16px;cursor:pointer;min-width:0}
+.bkmain:focus-visible{outline:2px solid var(--fg);outline-offset:-2px}
+.acts{display:flex;border-top:1px solid var(--line)}
+.act{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;padding:11px 6px;font-size:.85rem;font-weight:600;color:var(--fg);text-decoration:none;min-width:0;white-space:nowrap}
+.act + .act{border-left:1px solid var(--line)}
+.act:hover{background:var(--soft)}
+.act svg{width:18px;height:18px;flex:none}
+.act.wa svg{color:#1da851} .act.msg svg{color:var(--accent)}
+button.act{font:inherit;font-size:.85rem;font-weight:600;background:none;border:0;border-radius:0;cursor:pointer}
+@media (max-width:420px){.act{gap:5px;padding:11px 2px;font-size:.78rem} button.act{font-size:.78rem} .act svg{width:16px;height:16px}}
+.bk .main{flex:1;min-width:0;display:grid;gap:3px}
+.bk .stat{font-size:.8rem;font-weight:700;color:var(--muted)}
+.bk .stat.now{color:var(--accent-dark)} .bk .stat.up{color:var(--fg)} .bk .stat.bad{color:var(--bad)}
+.bk .name{font-weight:700;font-size:1.06rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bk .meta{font-size:.875rem;color:var(--muted);overflow-wrap:anywhere}
+.bk .meta b{color:var(--fg);font-weight:600}
+.bk .side{flex:none;display:grid;justify-items:center;gap:6px}
+.bk .av{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;background:#222222;font-size:1rem;position:relative}
+.bk .av i{position:absolute;right:-1px;bottom:-1px;width:14px;height:14px;border-radius:50%;border:2px solid #fff;background:var(--hiv)}
+.bk .av i.mog{background:var(--mog)} .bk .av i.none{background:var(--faint)}
+.bk .amt{font-weight:700;font-size:.875rem;font-variant-numeric:tabular-nums}
+.addphone{color:var(--fg);font-weight:600;text-decoration:underline}
+.empty{color:var(--muted);font-size:.95rem;padding:28px 18px;border:1px solid var(--line2);border-radius:12px;text-align:center;background:var(--soft)}
+.monthhead{font-size:1.06rem;font-weight:700;color:var(--fg);margin:14px 0 -2px}
+
+/* alerts */
+.alerts{display:grid;gap:12px}
+.alert{display:flex;gap:14px;align-items:center;border:1px solid var(--line2);border-radius:12px;padding:16px;font-size:.95rem;background:var(--surface)}
+.alert .ic{flex:none;width:36px;height:36px;border-radius:50%;background:var(--accent-soft);color:var(--accent-dark);display:grid;place-items:center;font-weight:800}
+.alert .tx{flex:1;min-width:0}
+.alert button{font:inherit;font-weight:700;font-size:.9rem;background:transparent;border:0;color:var(--fg);text-decoration:underline;cursor:pointer;padding:0;white-space:nowrap}
+
+/* chart */
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .axis{fill:var(--muted);font-size:11px;font-family:var(--f)}
+.chart .axis.sel{fill:var(--fg);font-weight:700}
+.chart .seg-h{fill:var(--hiv)} .chart .seg-m{fill:var(--mog)}
+.chart .hit{fill:transparent;cursor:pointer}
+.chart .hit:focus{outline:none}
+.chart .hit:focus-visible{stroke:var(--fg);stroke-width:1.5}
+.legend{display:flex;gap:16px;font-size:.85rem;color:var(--muted);flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.tip{position:absolute;pointer-events:none;background:#fff;color:var(--fg);font-size:.8rem;border-radius:12px;padding:10px 12px;box-shadow:var(--shadow);border:1px solid var(--line);white-space:nowrap;transform:translate(-50%,-100%);z-index:2}
+details.tbl summary{cursor:pointer;color:var(--fg);font-size:.9rem;font-weight:600;text-decoration:underline;margin-top:4px}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.875rem;font-variant-numeric:tabular-nums;margin-top:8px}
+th,td{padding:8px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:600;border-top:0}
+
+/* search pill */
+.search{display:flex;align-items:center;gap:12px;border:1px solid var(--line2);border-radius:999px;padding:6px 8px 6px 20px;box-shadow:0 3px 12px rgba(0,0,0,.1);background:var(--surface)}
+.search input{border:0;background:transparent;padding:10px 0;box-shadow:none;font-weight:600}
+.search input::placeholder{color:var(--muted);font-weight:400}
+.search input:focus-visible{outline:none}
+.search:focus-within{box-shadow:0 0 0 2px var(--fg)}
+.search > svg{width:18px;height:18px;flex:none;color:var(--fg)}
+.search .go{flex:none;width:36px;height:36px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center}
+.search .go svg{width:14px;height:14px}
+
+/* forms: outlined boxes with the label inside, top-left */
+form,.formgrid{display:grid;gap:16px}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:420px){.row2{grid-template-columns:minmax(0,1fr)}}
+input,select,textarea{font:inherit;font-size:16px;color:var(--fg);background:transparent;border:0;padding:0;width:100%;min-width:0;border-radius:0}
+.row2 > label, form > label, .formgrid > label{display:grid;gap:2px;font-size:.75rem;font-weight:600;color:var(--muted);min-width:0;
+  border:1px solid var(--field);border-radius:8px;padding:10px 12px 9px;background:var(--surface);cursor:text}
+.row2 > label:focus-within, form > label:focus-within, .formgrid > label:focus-within{border-color:var(--fg);box-shadow:0 0 0 1px var(--fg)}
+.row2 > label input, form > label input, .formgrid > label input, .row2 > label select, .formgrid > label select, form > label textarea, .formgrid > label textarea{font-weight:400;color:var(--fg)}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none}
+textarea{resize:vertical;min-height:2.8em}
+select{appearance:auto}
+button:focus-visible,.chip:focus-visible,.bk:focus-visible,.tab:focus-visible,a:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;position:relative}
+.seg input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;top:0;left:0}
+.seg label{display:flex;align-items:center;justify-content:center;gap:8px;padding:14px;font-size:1rem;border:1px solid var(--line2);border-radius:12px;cursor:pointer;font-weight:600;color:var(--fg)}
+.seg label:hover{border-color:var(--fg)}
+.seg input:checked+label{border-color:var(--fg);box-shadow:inset 0 0 0 1px var(--fg);background:var(--soft)}
+.seg input:focus-visible+label{outline:2px solid var(--fg);outline-offset:2px}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:8px;min-width:0}
+legend{font-size:1rem;font-weight:700;padding:0;margin-bottom:8px;color:var(--fg)}
+.hint{font-size:.875rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.hint b{color:var(--fg)}
+.section{font-size:1.375rem;font-weight:700;border-top:1px solid var(--line2);padding-top:24px;margin-top:8px}
+.note{border-radius:12px;padding:14px 16px;font-size:.92rem;border:1px solid}
+.note.warn{background:var(--warn-bg);color:var(--warn);border-color:#f5d9b8} .note.bad{background:var(--bad-bg);color:var(--bad);border-color:#f6c9bf} .note.ok{background:var(--ok-bg);color:var(--ok);border-color:#bfe3c4}
+.note a,.note button.link{color:inherit;font:inherit;font-weight:700;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
+.note label{display:flex;gap:8px;align-items:center;color:inherit;font-weight:600;margin-top:8px;font-size:.92rem}
+.note label input{width:auto}
+.btn{font:inherit;font-weight:700;font-size:1rem;border-radius:8px;padding:14px 24px;cursor:pointer;border:0;background:var(--grad);color:#fff}
+.btn.dark{background:#222222}
+.btn.ghost{background:#fff;color:var(--fg);border:1px solid var(--fg)}
+.btn.link{background:none;color:var(--fg);text-decoration:underline;padding:14px 4px}
+.btn:disabled{opacity:.45;cursor:default}
+.actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.ro{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;border:1px solid var(--line2);border-radius:12px;padding:16px}
+.ro div{min-width:0} .ro span{display:block;font-size:.75rem;color:var(--muted)} .ro b{font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+
+/* modal sheet */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:#fff;width:100%;max-width:568px;max-height:94vh;display:flex;flex-direction:column;border-radius:12px 12px 0 0;box-shadow:0 8px 28px rgba(0,0,0,.28);overflow:hidden}
+@media (min-width:620px){.scrim{align-items:center}.sheet{border-radius:12px;max-height:88vh}}
+.sheethead{flex:none;display:grid;grid-template-columns:36px 1fr 36px;align-items:center;padding:14px max(16px,env(safe-area-inset-right,0px)) 14px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line)}
+.sheethead h2{font-size:1rem;text-align:center}
+.sheetbody{flex:1;overflow-y:auto;padding:24px max(24px,env(safe-area-inset-right,0px)) 24px max(24px,env(safe-area-inset-left,0px))}
+.sheetfoot{flex:none;display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--line);
+  padding:14px max(24px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(24px,env(safe-area-inset-left,0px))}
+
+/* bottom tab bar */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:#fff;border-top:1px solid var(--line2);
+  padding:8px max(16px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+nav.tabs .in{max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr)}
+.tab{display:grid;justify-items:center;gap:4px;text-decoration:none;color:var(--muted);font-size:.68rem;font-weight:600;padding:4px;border-radius:12px}
+.tab svg{width:24px;height:24px}
+.tab[aria-current="page"]{color:var(--accent)}
+.toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#222;color:#fff;padding:12px 18px;border-radius:8px;font-size:.9rem;font-weight:600;z-index:30;box-shadow:var(--shadow);max-width:calc(100% - 40px)}
+.foot{color:var(--muted);font-size:.875rem;text-align:center}
+.foot a{color:var(--fg);font-weight:600}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<div class="app">
+
+  <!-- TODAY / DASHBOARD -->
+  <section class="screen" id="v-dashboard" aria-labelledby="h-dash">
+    <div class="top">
+      <div>
+        <h1 id="h-dash">Today</h1>
+        <p class="sub" id="todayline"></p>
+      </div>
+      <div style="display:grid;justify-items:end;gap:4px">
+        <button class="iconbtn" id="refresh" type="button" aria-label="Reload from sheet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+        <span class="sync" id="sync">Connecting…</span>
+      </div>
+    </div>
+
+    <div>
+      <div class="chips" role="group" aria-label="Today's guests" id="todaychips"></div>
+      <div class="stack" id="todaylist" style="margin-top:10px"></div>
+    </div>
+
+    <div class="alerts" id="alerts"></div>
+
+    <div style="display:grid;gap:14px">
+      <div class="top" style="align-items:center;flex-wrap:wrap">
+        <h2>Performance</h2>
+        <div class="monthbar">
+          <button class="iconbtn" type="button" id="mprev" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+          <span class="label" id="mlabel" aria-live="polite"></span>
+          <button class="iconbtn" type="button" id="mnext" aria-label="Next month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+        </div>
+      </div>
+      <div class="chips" role="group" aria-label="Flat" id="dflat"></div>
+      <div class="kpis" id="kpis"></div>
+      <div class="split" id="flatsplit"></div>
+    </div>
+
+    <div class="card" style="display:grid;gap:10px">
+      <div class="top" style="align-items:center;flex-wrap:wrap">
+        <h2>Earnings by month</h2>
+        <div class="legend" id="legend"></div>
+      </div>
+      <p class="sub" style="margin:0">Excl. GST, after Airbnb fees. Split across the nights of each stay.</p>
+      <div class="chart" id="chart"></div>
+      <details class="tbl"><summary>Show as table</summary><div class="tablewrap" id="charttable"></div></details>
+    </div>
+
+    <p class="foot" id="bdfoot"><a id="bdsheetlink" href="#" target="_blank" rel="noopener">Open bookings sheet</a></p>
+  </section>
+
+  <!-- BOOKINGS LIST -->
+  <section class="screen" id="v-bookings" aria-labelledby="h-list" hidden>
+    <div class="top">
+      <div>
+        <h1 id="h-list">Bookings</h1>
+        <p class="sub" id="listcount"></p>
+      </div>
+    </div>
+    <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Search guest, phone, ID or Airbnb code" aria-label="Search bookings" autocomplete="off">
+      <span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span></div>
+    <div class="chips" role="group" aria-label="Which bookings" id="lseg"></div>
+    <div class="chips" role="group" aria-label="Filters" id="lflat"></div>
+    <div class="stack" id="list"></div>
+  </section>
+
+  <!-- NEW DIRECT BOOKING -->
+  <section class="screen" id="v-new" aria-labelledby="h-new" hidden>
+    <div>
+      <h1 id="h-new">New direct booking</h1>
+      <p class="sub">Adds the booking to the sheet in check-in order, and the payment to Payments.</p>
+    </div>
+    <form id="form" class="card" novalidate>
+      <fieldset>
+        <legend>Flat</legend>
+        <div class="seg">
+          <input type="radio" name="flat" id="flat-hivado" value="Hivado" checked><label for="flat-hivado">Hivado</label>
+          <input type="radio" name="flat" id="flat-mogro" value="Mogro"><label for="flat-mogro">Mogro</label>
+        </div>
+      </fieldset>
+      <div class="row2">
+        <label for="guest">Guest name<input id="guest" autocomplete="off" required placeholder="As on the payment"></label>
+        <label for="phone">Phone<input id="phone" type="tel" inputmode="tel" autocomplete="off" placeholder="+91 98xxx xxxxx"></label>
+      </div>
+      <div class="row2">
+        <label for="checkin">Check-in<input id="checkin" type="date" required></label>
+        <label for="checkout">Check-out<input id="checkout" type="date" required></label>
+      </div>
+      <div class="row2">
+        <label for="guests">Guests<input id="guests" type="number" min="1" max="20" inputmode="numeric" placeholder="2"></label>
+        <div class="hint" id="stay" aria-live="polite" style="align-self:end;padding-bottom:12px">Pick the dates to see nights.</div>
+      </div>
+      <div class="section">Payment</div>
+      <div class="row2">
+        <label for="amount">Amount paid, incl. GST (₹)<input id="amount" type="number" min="1" step="1" inputmode="numeric" required placeholder="3000"></label>
+        <label for="gst">GST in that amount (₹)<input id="gst" type="number" min="0" step="1" inputmode="numeric" value="0"></label>
+      </div>
+      <div class="row2">
+        <label for="paidon">Paid on<input id="paidon" type="date" required></label>
+        <label for="mode">Mode<select id="mode"><option>UPI</option><option>Cash</option><option>IMPS</option><option>Bank transfer</option><option>Card</option></select></label>
+      </div>
+      <label for="upinote">UPI note<input id="upinote" autocomplete="off" placeholder="Optional"></label>
+      <label for="notes">Booking notes<textarea id="notes" rows="2" placeholder="Optional, e.g. early check-in"></textarea></label>
+      <div id="msg" hidden></div>
+      <div class="actions">
+        <button type="submit" class="btn" id="save" disabled>Save booking</button>
+        <button type="button" class="btn ghost" id="retrypay" hidden>Add payment row again</button>
+      </div>
+    </form>
+  </section>
+</div>
+
+<nav class="tabs" aria-label="Sections"><div class="in">
+  <a class="tab" href="#dashboard" data-v="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>Today</a>
+  <a class="tab" href="#bookings" data-v="bookings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Bookings</a>
+  <a class="tab" href="#new" data-v="new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>New booking</a>
+</div></nav>
+
+<script>
+(function(){
+  var SHEET = window.BD_SHEET || "";
+  var SERVER = "Google Sheets";
+      var MONTHS = {Jan:1,Feb:2,Mar:3,Apr:4,May:5,Jun:6,Jul:7,Aug:8,Sep:9,Oct:10,Nov:11,Dec:12};
+  var MNAME = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  var MFULL = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  var FLATS = ["Hivado","Mogro"];
+  var mcp = null, busy = false, pending = null, overlapOk = false;
+  var S = null; // last sheet read
+  var now = new Date();
+  var view = {month:{y:now.getFullYear(), m:now.getMonth()+1}, dflat:"All", today:"now",
+              seg:"upcoming", lflat:"All", nophone:false, q:""};
+  var $ = function(id){ return document.getElementById(id); };
+  var inr = new Intl.NumberFormat("en-IN", {maximumFractionDigits:0});
+
+  // ---------- small helpers ----------
+  function h(tag, attrs, kids){
+    var el = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function(k){
+      var v = attrs[k]; if (v === null || v === undefined || v === false) return;
+      if (k === "class") el.className = v; else if (k === "text") el.textContent = v;
+      else if (k.slice(0,2) === "on") el.addEventListener(k.slice(2), v); else el.setAttribute(k, v);
+    });
+    (kids || []).forEach(function(c){ if (c === null || c === undefined || c === false) return; el.appendChild(typeof c === "string" || typeof c === "number" ? document.createTextNode(String(c)) : c); });
+    return el;
+  }
+  var SVGNS = "http://www.w3.org/2000/svg";
+  function s(tag, attrs){ var el = document.createElementNS(SVGNS, tag); Object.keys(attrs||{}).forEach(function(k){ el.setAttribute(k, attrs[k]); }); return el; }
+  function clear(el){ el.textContent = ""; return el; }
+  function rs(n){ return "₹" + inr.format(Math.round(n || 0)); }
+  function compact(n){ n = Math.round(n||0); if (Math.abs(n) >= 100000) return "₹" + String(Math.round(n/10000)/10) + "L"; if (Math.abs(n) >= 1000) return "₹" + Math.round(n/1000) + "k"; return "₹" + n; }
+  function num(v){ if (v === undefined || v === null || v === "") return 0; var n = Number(String(v).replace(/[₹,\s]/g, "")); return isNaN(n) ? 0 : n; }
+  function todayISO(){ var d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+  function isoToDays(x){ var p = x.split("-").map(Number); return Date.UTC(p[0],p[1]-1,p[2])/86400000; }
+  function daysToISO(d){ return new Date(d*86400000).toISOString().slice(0,10); }
+  function ymDays(y, m){ return Date.UTC(y, m-1, 1)/86400000; }
+  function sheetDateToISO(x){ var m = /^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/.exec((x||"").trim()); if (!m || !MONTHS[m[2]]) return ""; return m[3]+"-"+String(MONTHS[m[2]]).padStart(2,"0")+"-"+m[1].padStart(2,"0"); }
+  function pretty(iso){ if (!iso) return "?"; var p = iso.split("-"); return Number(p[2])+" "+MNAME[Number(p[1])-1]; }
+  function range(b){
+    if (!b.ci) return "Dates not known";
+    var a = b.ci.split("-"), c = (b.co||"").split("-");
+    if (b.co && a[1] === c[1] && a[0] === c[0]) return Number(a[2])+"–"+Number(c[2])+" "+MNAME[Number(a[1])-1]+" "+a[0];
+    return pretty(b.ci)+" – "+pretty(b.co)+" "+(c[0]||a[0]);
+  }
+  function dateFormula(iso){ var p = iso.split("-").map(Number); return "=DATE("+p[0]+","+p[1]+","+p[2]+")"; }
+  function safeText(x){ x = (x||"").trim(); return /^[=+\-@]/.test(x) ? "'"+x : x; }
+  function initials(name){ var p = (name||"?").trim().split(/\s+/); return ((p[0]||"?")[0] + (p.length > 1 ? p[p.length-1][0] : "")).toUpperCase(); }
+  function plural(n, w){ return n + " " + w + (n === 1 ? "" : "s"); }
+
+  var toastTimer = null;
+  function toast(t){ var old = document.querySelector(".toast"); if (old) old.remove(); var el = h("div", {class:"toast", role:"status", text:t}); document.body.appendChild(el); clearTimeout(toastTimer); toastTimer = setTimeout(function(){ el.remove(); }, 3200); }
+
+  function errText(e){
+    var c = e && e.code;
+    if (c === "view_only") return "You have view-only access to this sheet, so changes can't be saved. Ask the sheet owner for Editor access.";
+    if (c === "no_access") return "Your Google account can't open this sheet. Ask the owner to share it with you.";
+    if (c === "sheet_not_found") return "Sheet not found. Check the link under Change sheet.";
+    if (c === "signin") return e.message;
+    if (c === "offline") return "No internet connection. Check your connection and pull to reload.";
+    if (c === "server_not_connected") return "Google Sheets is not connected. Add it in claude.ai Settings → Connectors, then reload this page.";
+    if (c === "needs_reauth") return "Google Sheets needs reconnecting. Reconnect it in claude.ai Settings → Connectors, then reload.";
+    if (c === "not_in_manifest" || c === "approval_required" || c === "consent_required") return "This page needs your permission to use Google Sheets. Allow it when asked, or turn it on in this page's Permissions menu.";
+    if (c === "selection_required") return "You have more than one Google Sheets connection. Choose one when claude.ai asks, then try again.";
+    if (c === "blocked_by_policy") return "Your organisation's settings block this Google Sheets action.";
+    if (c === "tool_error") return "Google Sheets refused the change: " + (e.message || "no reason given") + ".";
+    if (c === "not_granted" || c === "capability_disabled" || c === "capability_removed") return "Not signed in. Close and reopen the app to sign in again.";
+    return "Google Sheets did not answer (" + (c || (e && e.message) || "unknown error") + ").";
+  }
+  function call(tool, input){ return mcp.callTool(SERVER, tool, input, {cache:false}).then(function(r){ return r.payload; }); }
+
+  // ---------- sheet ----------
+  // Bookings columns: A ID, B Source, C Flat, D Guest, E Phone, F Guests, G Check-in, H Check-out, I Nights,
+  // J Total incl. GST, K GST, L Price excl. GST, M Airbnb fee, N Earnings excl. GST, O TDS, P Adjustments, Q Status, R Airbnb code, S Notes
+  function readSheet(){
+    return Promise.all([
+      call("get_values", {spreadsheetId:SHEET, range:"Bookings!A:T"}),
+      call("get_values", {spreadsheetId:SHEET, range:"Payments!A:J"})
+    ]).then(function(res){
+      var b = (res[0] && res[0].values) || [], p = (res[1] && res[1].values) || [];
+      var maxD = 0, maxP = 0, bookings = [];
+      b.forEach(function(r, i){
+        if (i === 0 || !r[0]) return;
+        var m = /^D(\d+)$/.exec(r[0]); if (m) maxD = Math.max(maxD, Number(m[1]));
+        var ci = sheetDateToISO(r[6]), co = sheetDateToISO(r[7]);
+        bookings.push({row:i+1, id:r[0], src:r[1]||"", flat:r[2]||"", guest:r[3]||"", phone:(r[4]||"").trim(), guests:r[5]||"",
+          ci:ci, co:co, nights:(ci && co) ? isoToDays(co)-isoToDays(ci) : 0,
+          total:num(r[9]), gst:num(r[10]), price:num(r[11]), fee:num(r[12]), earn:num(r[13]), tds:num(r[14]), adj:num(r[15]),
+          status:r[16]||"", code:r[17]||"", notes:r[18]||"", thread:(r[19]||"").replace(/\D/g, "")});
+      });
+      var payRows = [];
+      p.forEach(function(r, i){ var m = /^p(\d+)$/.exec(r[0]||""); if (m) maxP = Math.max(maxP, Number(m[1])); if (i > 0) payRows.push({row:i+1, id:r[9]||""}); });
+      return {bookings:bookings, lastRow:b.length, nextPayRow:p.length+1, payRows:payRows,
+        nextId:"D"+String(maxD+1).padStart(3,"0"), nextPay:"p"+String(maxP+1).padStart(2,"0"), at:new Date()};
+    });
+  }
+
+  // Row where a booking checking in on `ci` belongs. Sheet runs newest check-in first; a new row goes
+  // above the first dated booking with the same or an earlier check-in. `skipId` ignores the row being moved.
+  function targetRow(s, ci, skipId){
+    var day = isoToDays(ci);
+    for (var i = 0; i < s.bookings.length; i++){
+      var b = s.bookings[i];
+      if (b.id === skipId) continue;
+      if (b.ci && isoToDays(b.ci) <= day) return b.row;
+    }
+    return s.lastRow + 1;
+  }
+
+  // ---------- derived ----------
+  function stage(b, today){
+    if (b.status === "Cancelled") return {k:"bad", t:"Cancelled"};
+    if (b.status === "Extra payment") return {k:"", t:"Extra payment"};
+    if (!b.ci || !b.co) return {k:"", t:"Dates missing"};
+    var t = isoToDays(today), c1 = isoToDays(b.ci), c2 = isoToDays(b.co);
+    if (c1 === t) return {k:"now", t:"Arriving today"};
+    if (c2 === t) return {k:"now", t:"Checking out today"};
+    if (c1 < t && t < c2) return {k:"now", t:"Hosting now"};
+    if (c1 > t) return {k:"up", t: c1 - t === 1 ? "Tomorrow" : "In " + (c1 - t) + " days"};
+    return {k:"", t:"Completed"};
+  }
+
+  function monthStats(y, m, flat){
+    var start = ymDays(y, m), end = m === 12 ? ymDays(y+1, 1) : ymDays(y, m+1), days = end - start;
+    var st = {days:days, earn:0, price:0, fee:0, gst:0, nights:0, bookings:0, direct:0, cancelled:0,
+              by:{Hivado:{earn:0, nights:0}, Mogro:{earn:0, nights:0}}};
+    var occupied = {};
+    S.bookings.forEach(function(b){
+      if (flat !== "All" && b.flat !== flat) return;
+      if (!b.ci || !b.co || b.nights <= 0) return;
+      var c1 = isoToDays(b.ci), c2 = isoToDays(b.co);
+      if (b.status === "Cancelled"){
+        if (c1 >= start && c1 < end){ st.cancelled++; st.earn += b.earn; if (st.by[b.flat]) st.by[b.flat].earn += b.earn; }
+        return;
+      }
+      var a = Math.max(c1, start), z = Math.min(c2, end), ov = z - a;
+      if (c1 >= start && c1 < end && b.status !== "Extra payment"){ st.bookings++; if (b.src === "Direct") st.direct++; }
+      if (ov <= 0) return;
+      var share = ov / b.nights;
+      st.earn += b.earn * share; st.price += b.price * share; st.fee += b.fee * share; st.gst += b.gst * share;
+      if (st.by[b.flat]) st.by[b.flat].earn += b.earn * share;
+      for (var d = a; d < z; d++){
+        var key = (b.flat || "?") + "|" + d;
+        if (!occupied[key]){ occupied[key] = 1; if (b.flat){ st.nights++; if (st.by[b.flat]) st.by[b.flat].nights++; } }
+      }
+    });
+    var flatsCount = flat === "All" ? FLATS.length : 1;
+    st.occ = st.nights / (days * flatsCount);
+    st.adr = st.nights ? st.price / st.nights : 0;
+    return st;
+  }
+
+  // ---------- TODAY / DASHBOARD ----------
+  function bookingCard(b, onClick){
+    var today = todayISO(), sg = stage(b, today);
+    var flatCls = b.flat === "Mogro" ? "mog" : b.flat === "Hivado" ? "" : "none";
+    var line1 = [b.flat || "Flat not known", range(b)].join(" · ");
+    var line2 = [b.nights ? plural(b.nights, "night") : null, b.guests ? plural(Number(b.guests), "guest") : null, b.src, b.id].filter(Boolean).join(" · ");
+    var phone = b.phone ? h("span", {text:b.phone}) : h("span", {class:"addphone", text:"Add phone"});
+    var acts = [], wa = waNumber(b.phone), who = b.guest || b.id;
+    if (wa){
+      // Links open in a new window: the page runs inside a frame that may not hand tel:/app links to the phone itself.
+      acts.push(h("a", {class:"act call", href:"tel:+" + wa, target:"_blank", rel:"noopener", "aria-label":"Call " + who}, [icon("call"), "Call"]));
+      acts.push(h("a", {class:"act wa", href:waLink(wa), target:"_blank", rel:"noopener", "aria-label":"WhatsApp " + who}, [icon("wa"), "WhatsApp"]));
+    }
+    if (b.thread) acts.push(h("a", {class:"act msg", href:airbnbLink(b.thread), target:"_blank", rel:"noopener", "aria-label":"Message " + who + " on Airbnb"}, [icon("msg"), "Message"]));
+    if (b.phone) acts.push(h("button", {type:"button", class:"act copy", "aria-label":"Copy " + who + "'s phone number", onclick:function(){ copyText(b.phone); }}, [icon("copy"), "Copy"]));
+    return h("div", {class:"bk"}, [h("button", {type:"button", class:"bkmain", onclick:function(){ onClick(b); }, "aria-label":"Edit "+b.id+" "+b.guest}, [
+      h("span", {class:"main"}, [
+        h("span", {class:"stat " + sg.k, text:sg.t}),
+        h("span", {class:"name", text:b.guest || "No name"}),
+        h("span", {class:"meta", text:line1}),
+        h("span", {class:"meta", text:line2}),
+        h("span", {class:"meta"}, [phone])
+      ]),
+      h("span", {class:"side"}, [
+        h("span", {class:"av", "aria-hidden":"true"}, [initials(b.guest), h("i", {class:flatCls})]),
+        h("span", {class:"amt", text:rs(b.earn)})
+      ])
+    ]), acts.length ? h("div", {class:"acts"}, acts) : null]);
+  }
+
+  // Digits for WhatsApp / tel links. Numbers saved without a country code are taken as Indian.
+  function waNumber(p){
+    p = (p || "").trim(); var d = p.replace(/\D/g, "");
+    if (d.length < 8) return "";
+    if (p.charAt(0) === "+") return d;
+    if (d.length === 10) return "91" + d;
+    if (d.length === 11 && d.charAt(0) === "0") return "91" + d.slice(1);
+    return d;
+  }
+  // On Android, "intent" links name the app to open (with a web fallback), so Chrome hands them to the app
+  // instead of loading a web page. Elsewhere the plain web links are kept.
+  var ANDROID = /Android/i.test(navigator.userAgent || "");
+  function intentLink(rest, scheme, pkg, fallback){
+    return "intent://" + rest + "#Intent;scheme=" + scheme + (pkg ? ";package=" + pkg : "") + ";S.browser_fallback_url=" + encodeURIComponent(fallback) + ";end";
+  }
+  function waLink(wa){
+    var web = "https://wa.me/" + wa;
+    // No package named, so WhatsApp or WhatsApp Business can take it (Android asks once if both are installed).
+    return web; // intent:// links are blocked from inside the artifact frame (tested 2 Nov, Chrome and Brave on Android)
+  }
+  function airbnbLink(thread){
+    var path = "www.airbnb.co.in/hosting/messages/" + encodeURIComponent(thread), web = "https://" + path;
+    return web;
+  }
+  function copyText(t){
+    var done = function(){ toast("Copied " + t); };
+    var fallback = function(){
+      var ta = h("textarea", {readonly:"", style:"position:fixed;top:0;left:0;opacity:0"}); ta.value = t;
+      document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length);
+      var ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+      ta.remove(); if (ok) done(); else toast("Couldn't copy. The number is " + t);
+    };
+    if (window.BDNative && window.BDNative.copy){ window.BDNative.copy(t); done(); }
+    else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallback);
+    else fallback();
+  }
+  function icon(kind){
+    var v = s("svg", {viewBox:"0 0 24 24", fill:"none", stroke:"currentColor", "stroke-width":"2", "stroke-linecap":"round", "stroke-linejoin":"round", "aria-hidden":"true"});
+    var paths = {
+      call:["M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"],
+      wa:["M3.5 20.5l1.3-4.2A8.5 8.5 0 1 1 8 19.4z", "M9.2 8.6c.3-.5.6-.5.9-.5h.5c.2 0 .4.1.5.4l.7 1.6c.1.2 0 .4-.1.6l-.5.6c.6 1.1 1.5 2 2.6 2.6l.6-.5c.2-.2.4-.2.6-.1l1.6.7c.3.1.4.3.4.5v.5c0 .3 0 .6-.5.9-.6.4-1.5.6-2.6.2a8.6 8.6 0 0 1-4.6-4.6c-.4-1.1-.2-2 .2-2.6z"],
+      msg:["M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4h-.5A1.5 1.5 0 0 1 4 14.5z"],
+      copy:["M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1z", "M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"]
+    }[kind];
+    paths.forEach(function(d){ v.appendChild(s("path", {d:d})); });
+    return v;
+  }
+
+  function renderToday(){
+    var today = todayISO(), t = isoToDays(today);
+    $("todayline").textContent = new Date().toLocaleDateString("en-IN", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+    var live = S.bookings.filter(function(b){ return b.status !== "Cancelled" && b.status !== "Extra payment" && b.ci && b.co; });
+    var groups = {
+      out: live.filter(function(b){ return isoToDays(b.co) === t; }),
+      now: live.filter(function(b){ return isoToDays(b.ci) <= t && t < isoToDays(b.co); }),
+      arr: live.filter(function(b){ var c = isoToDays(b.ci); return c > t && c <= t + 7; }).sort(function(a,b){ return a.ci < b.ci ? -1 : 1; }),
+      up:  live.filter(function(b){ return isoToDays(b.ci) > t; }).sort(function(a,b){ return a.ci < b.ci ? -1 : 1; })
+    };
+    var defs = [["now","Hosting now"],["out","Checking out"],["arr","Arriving in 7 days"],["up","All upcoming"]];
+    var chips = clear($("todaychips"));
+    defs.forEach(function(d){
+      chips.appendChild(h("button", {type:"button", class:"chip", "aria-pressed":String(view.today === d[0]), onclick:function(){ view.today = d[0]; renderToday(); }},
+        [d[1], h("span", {class:"n", text:"("+groups[d[0]].length+")"})]));
+    });
+    var list = clear($("todaylist")), items = groups[view.today];
+    if (!items.length){
+      var msg = {now:"No guests staying tonight.", out:"No one checks out today.", arr:"No arrivals in the next 7 days.", up:"No upcoming bookings."}[view.today];
+      list.appendChild(h("p", {class:"empty", text:msg}));
+    } else items.slice(0, 8).forEach(function(b){ list.appendChild(bookingCard(b, openEditor)); });
+    if (items.length > 8) list.appendChild(h("button", {type:"button", class:"btn ghost", onclick:function(){ view.seg = "upcoming"; go("bookings"); }, text:"See all "+items.length}));
+  }
+
+  function renderAlerts(){
+    var box = clear($("alerts")), today = isoToDays(todayISO());
+    var noPhone = S.bookings.filter(function(b){ return b.status !== "Cancelled" && b.status !== "Extra payment" && b.co && isoToDays(b.co) > today && !b.phone; });
+    var missing = S.bookings.filter(function(b){ return b.status !== "Cancelled" && b.status !== "Extra payment" && (!b.flat || !b.ci || !b.co); });
+    if (noPhone.length) box.appendChild(h("div", {class:"alert"}, [
+      h("span", {class:"ic", "aria-hidden":"true", text:"!"}),
+      h("span", {class:"tx", text:plural(noPhone.length, "upcoming stay") + " " + (noPhone.length === 1 ? "has" : "have") + " no phone number."}),
+      h("button", {type:"button", text:"Add phones", onclick:function(){ view.seg = "upcoming"; view.nophone = true; go("bookings"); }})]));
+    if (missing.length) box.appendChild(h("div", {class:"alert"}, [
+      h("span", {class:"ic", "aria-hidden":"true", text:"!"}),
+      h("span", {class:"tx", text:plural(missing.length, "booking") + " " + (missing.length === 1 ? "is" : "are") + " missing the flat or dates."}),
+      h("button", {type:"button", text:"Fix them", onclick:function(){ view.seg = "missing"; view.nophone = false; go("bookings"); }})]));
+  }
+
+  function delta(cur, prev, fmt){
+    if (!prev) return {t:"No data for the month before", c:""};
+    var diff = cur - prev, pct = Math.round(diff / Math.abs(prev) * 100);
+    return {t:(diff >= 0 ? "▲ " : "▼ ") + (fmt ? fmt(Math.abs(diff)) : Math.abs(pct) + "%") + " vs " + MNAME[(view.month.m + 10) % 12], c: diff >= 0 ? "up" : "down"};
+  }
+
+  function renderKpis(){
+    var y = view.month.y, m = view.month.m;
+    $("mlabel").textContent = MFULL[m-1] + " " + y;
+    var py = m === 1 ? y-1 : y, pm = m === 1 ? 12 : m-1;
+    var st = monthStats(y, m, view.dflat), pv = monthStats(py, pm, view.dflat);
+    var fchips = clear($("dflat"));
+    ["All"].concat(FLATS).forEach(function(f){
+      fchips.appendChild(h("button", {type:"button", class:"chip", "aria-pressed":String(view.dflat === f), text: f === "All" ? "Both flats" : f, onclick:function(){ view.dflat = f; renderKpis(); }}));
+    });
+    var today = todayISO(), cur = today.slice(0,7) === y+"-"+String(m).padStart(2,"0");
+    var k = clear($("kpis"));
+    var de = delta(st.earn, pv.earn);
+    k.appendChild(h("div", {class:"kpi hero"}, [
+      h("div", {}, [h("div", {class:"k", text:"Earnings, excl. GST" + (cur ? " (incl. booked days ahead)" : "")}), h("div", {class:"v", text:rs(st.earn)}), h("div", {class:"d " + de.c, text:de.t})]),
+      h("div", {class:"hint", style:"text-align:right"}, ["Airbnb fees ", h("b", {text:rs(st.fee)}), h("br"), "GST collected ", h("b", {text:rs(st.gst)})])
+    ]));
+    var dOcc = pv.days ? {t:(st.occ >= pv.occ ? "▲ " : "▼ ") + Math.abs(Math.round((st.occ - pv.occ)*100)) + " pts vs " + MNAME[pm-1], c: st.occ >= pv.occ ? "up" : "down"} : {t:"", c:""};
+    var dAdr = delta(st.adr, pv.adr);
+    var cards = [
+      ["Occupancy", Math.round(st.occ*100) + "%", dOcc.t, dOcc.c],
+      ["Nights booked", String(st.nights), "of " + st.days * (view.dflat === "All" ? 2 : 1) + " available", ""],
+      ["Avg nightly rate", rs(st.adr), "Excl. GST, before fees · " + dAdr.t, dAdr.c],
+      ["Check-ins", String(st.bookings), st.cancelled ? plural(st.cancelled, "cancellation") : "No cancellations", ""],
+      ["Direct share", st.bookings ? Math.round(st.direct / st.bookings * 100) + "%" : "–", st.direct + " direct of " + st.bookings, ""]
+    ];
+    cards.forEach(function(c){ k.appendChild(h("div", {class:"kpi"}, [h("div", {class:"k", text:c[0]}), h("div", {class:"v", text:c[1]}), h("div", {class:"d " + c[3], text:c[2]})])); });
+
+    var sp = clear($("flatsplit"));
+    if (view.dflat === "All") FLATS.forEach(function(f){
+      var o = st.by[f], occ = o.nights / st.days;
+      sp.appendChild(h("div", {class:"flatcard"}, [
+        h("div", {class:"name"}, [h("span", {class:"dot" + (f === "Mogro" ? " mog" : "")}), f]),
+        h("div", {class:"rowkv"}, ["Earnings", h("b", {text:rs(o.earn)})]),
+        h("div", {class:"rowkv"}, ["Occupancy", h("b", {text:Math.round(occ*100) + "% · " + o.nights + "/" + st.days + " nights"})]),
+        h("div", {class:"bar" + (f === "Mogro" ? " mog" : ""), role:"img", "aria-label":f + " occupancy " + Math.round(occ*100) + "%"}, [h("span", {style:"width:" + Math.min(100, occ*100) + "%"})])
+      ]));
+    });
+    renderChart();
+  }
+
+  function renderChart(){
+    var box = clear($("chart")), months = [];
+    for (var i = 5; i >= 0; i--){ var mm = view.month.m - i, yy = view.month.y; while (mm < 1){ mm += 12; yy--; } months.push({y:yy, m:mm}); }
+    var data = months.map(function(o){ var st = monthStats(o.y, o.m, "All"); return {y:o.y, m:o.m, h:st.by.Hivado.earn, g:st.by.Mogro.earn, hn:st.by.Hivado.nights, gn:st.by.Mogro.nights}; });
+    var series = view.dflat === "All" ? ["Hivado","Mogro"] : [view.dflat];
+    var lg = clear($("legend"));
+    series.forEach(function(f){ lg.appendChild(h("span", {}, [h("span", {class:"dot" + (f === "Mogro" ? " mog" : "")}), f])); });
+    var val = function(d, f){ return f === "Hivado" ? d.h : d.g; };
+    var max = Math.max.apply(null, data.map(function(d){ return series.reduce(function(a, f){ return a + Math.max(0, val(d, f)); }, 0); })) || 1;
+    var step = [5000,10000,20000,25000,50000,100000,200000].filter(function(x){ return max / x <= 4; })[0] || 250000;
+    var top = Math.ceil(max / step) * step;
+    var W = Math.max(300, Math.round(box.clientWidth || 600)), H = W < 480 ? 220 : 240, L = 46, R = 8, T = 18, B = 26, pw = W - L - R, ph = H - T - B;
+    var svg = s("svg", {viewBox:"0 0 " + W + " " + H, role:"img", "aria-label":"Earnings by month, last six months, by flat"});
+    for (var g = 0; g <= top; g += step){
+      var yy2 = T + ph - g / top * ph;
+      svg.appendChild(s("line", {x1:L, x2:W - R, y1:yy2, y2:yy2, class:"grid"}));
+      var lab = s("text", {x:L - 8, y:yy2 + 4, "text-anchor":"end", class:"axis"});
+      lab.textContent = g === 0 ? "₹0" : top >= 100000 ? "₹" + String(Math.round(g / 10000) / 10) + "L" : "₹" + Math.round(g / 1000) + "k";
+      svg.appendChild(lab);
+    }
+    var slot = pw / data.length, bw = Math.min(46, slot * 0.5);
+    var tip = h("div", {class:"tip", hidden:""}); box.appendChild(tip);
+    data.forEach(function(d, i){
+      var cx = L + slot * i + slot / 2, base = T + ph, sel = d.y === view.month.y && d.m === view.month.m;
+      var segs = series.map(function(f){ return {f:f, v:Math.max(0, val(d, f)), n: f === "Hivado" ? d.hn : d.gn}; }).filter(function(x){ return x.v > 0; });
+      segs.forEach(function(sg, j){
+        var hgt = sg.v / top * ph, gap = j > 0 ? 2 : 0, y0 = base - hgt;
+        var isTop = j === segs.length - 1, r = isTop ? Math.min(4, hgt) : 0, x0 = cx - bw/2, hh = Math.max(0, hgt - gap);
+        var dpath = "M" + x0 + "," + base + " V" + (y0 + r) + (r ? " Q" + x0 + "," + y0 + " " + (x0 + r) + "," + y0 + " H" + (x0 + bw - r) + " Q" + (x0 + bw) + "," + y0 + " " + (x0 + bw) + "," + (y0 + r) : " H" + (x0 + bw)) + " V" + base + " Z";
+        svg.appendChild(s("path", {d:dpath, class:sg.f === "Hivado" ? "seg-h" : "seg-m", opacity: sel ? 1 : 0.55}));
+        base = y0 - gap; // next segment sits above a 2px surface gap
+        void hh;
+      });
+      var ml = s("text", {x:cx, y:H - 6, "text-anchor":"middle", class:"axis" + (sel ? " sel" : "")}); ml.textContent = MNAME[d.m - 1]; svg.appendChild(ml);
+      if (sel){
+        var tot = segs.reduce(function(a, x){ return a + x.v; }, 0);
+        var tl = s("text", {x:cx, y:Math.max(11, T + ph - tot / top * ph - 6), "text-anchor":"middle", class:"axis sel"}); tl.textContent = compact(tot); svg.appendChild(tl);
+      }
+      var hit = s("rect", {x:L + slot * i, y:T, width:slot, height:ph + B - 4, class:"hit", tabindex:"0",
+        "aria-label":MFULL[d.m-1] + " " + d.y + ": " + series.map(function(f){ return f + " " + rs(val(d, f)); }).join(", ")});
+      var show = function(){
+        clear(tip); tip.hidden = false;
+        tip.appendChild(h("div", {style:"font-weight:700;margin-bottom:2px", text:MFULL[d.m-1] + " " + d.y}));
+        series.forEach(function(f){ tip.appendChild(h("div", {text:f + ": " + rs(val(d, f)) + " · " + (f === "Hivado" ? d.hn : d.gn) + " nights"})); });
+        var rect = box.getBoundingClientRect(), sc = rect.width / W;
+        var px = Math.min(Math.max(cx * sc, 90), rect.width - 90);
+        tip.style.left = px + "px"; tip.style.top = (T * sc + 4) + "px";
+      };
+      var hide = function(){ tip.hidden = true; };
+      hit.addEventListener("pointerenter", show); hit.addEventListener("pointerleave", hide);
+      hit.addEventListener("focus", show); hit.addEventListener("blur", hide);
+      hit.addEventListener("click", function(){ view.month = {y:d.y, m:d.m}; renderKpis(); });
+      svg.appendChild(hit);
+    });
+    box.appendChild(svg);
+    var tb = clear($("charttable"));
+    var t = h("table", {}, [h("thead", {}, [h("tr", {}, [h("th", {text:"Month"})].concat(series.map(function(f){ return h("th", {text:f}); })).concat(series.length > 1 ? [h("th", {text:"Total"})] : []))])]);
+    var body = h("tbody");
+    data.forEach(function(d){ var cells = series.map(function(f){ return h("td", {text:rs(val(d, f))}); }); if (series.length > 1) cells.push(h("td", {text:rs(d.h + d.g)})); body.appendChild(h("tr", {}, [h("td", {text:MNAME[d.m-1] + " " + d.y})].concat(cells))); });
+    t.appendChild(body); tb.appendChild(t);
+  }
+
+  // ---------- BOOKINGS LIST ----------
+  function renderList(){
+    var today = isoToDays(todayISO());
+    var segs = [["upcoming","Upcoming"],["past","Past"],["cancelled","Cancelled"],["missing","Missing info"],["all","All"]];
+    var sc = clear($("lseg"));
+    segs.forEach(function(x){ sc.appendChild(h("button", {type:"button", class:"chip", "aria-pressed":String(view.seg === x[0]), text:x[1], onclick:function(){ view.seg = x[0]; renderList(); }})); });
+    var fc = clear($("lflat"));
+    ["All"].concat(FLATS).forEach(function(f){ fc.appendChild(h("button", {type:"button", class:"chip", "aria-pressed":String(view.lflat === f), text: f === "All" ? "Both flats" : f, onclick:function(){ view.lflat = f; renderList(); }})); });
+    fc.appendChild(h("button", {type:"button", class:"chip", "aria-pressed":String(view.nophone), text:"No phone", onclick:function(){ view.nophone = !view.nophone; renderList(); }}));
+
+    var q = view.q.trim().toLowerCase(), qd = q.replace(/\D/g, "");
+    var rows = S.bookings.filter(function(b){
+      var live = b.status !== "Cancelled";
+      if (view.seg === "upcoming" && !(live && b.co && isoToDays(b.co) > today)) return false;
+      if (view.seg === "past" && !(live && (!b.co || isoToDays(b.co) <= today))) return false;
+      if (view.seg === "cancelled" && live) return false;
+      if (view.seg === "missing" && !(live && (!b.flat || !b.ci || !b.co))) return false;
+      if (view.lflat !== "All" && b.flat !== view.lflat) return false;
+      if (view.nophone && b.phone) return false;
+      if (q){
+        var hay = (b.guest + " " + b.id + " " + b.code + " " + b.notes).toLowerCase();
+        var ph = b.phone.replace(/\D/g, "");
+        if (hay.indexOf(q) < 0 && !(qd.length >= 3 && ph.indexOf(qd) >= 0)) return false;
+      }
+      return true;
+    });
+    if (view.seg === "upcoming") rows = rows.slice().sort(function(a, b){ return a.ci < b.ci ? -1 : a.ci > b.ci ? 1 : 0; });
+    $("listcount").textContent = plural(rows.length, "booking") + (rows.length ? " · " + rs(rows.reduce(function(a, b){ return a + b.earn; }, 0)) + " earned, excl. GST" : "");
+    var list = clear($("list"));
+    if (!rows.length){ list.appendChild(h("p", {class:"empty", text:"No bookings match these filters."})); return; }
+    var lastHead = null, frag = document.createDocumentFragment();
+    rows.forEach(function(b){
+      var head = b.ci ? MFULL[Number(b.ci.slice(5,7)) - 1] + " " + b.ci.slice(0,4) : "No dates";
+      if (head !== lastHead){ frag.appendChild(h("div", {class:"monthhead", text:head})); lastHead = head; }
+      frag.appendChild(bookingCard(b, openEditor));
+    });
+    list.appendChild(frag);
+  }
+
+  // ---------- EDITOR (bottom sheet) ----------
+  var lastFocus = null;
+  function openEditor(b){
+    lastFocus = document.activeElement;
+    var isDirect = b.src === "Direct";
+    var f = {};
+    function inp(id, type, value, extra){ var el = h("input", Object.assign({id:id, type:type}, extra || {})); el.value = value === undefined || value === null ? "" : value; f[id] = el; return el; }
+    var flatSeg = h("div", {class:"seg"});
+    FLATS.forEach(function(x){
+      var r = h("input", {type:"radio", name:"e-flat", id:"e-flat-" + x, value:x}); if (b.flat === x) r.checked = true;
+      flatSeg.appendChild(r); flatSeg.appendChild(h("label", {for:"e-flat-" + x, text:x}));
+    });
+    var status = h("select", {id:"e-status"}, ["Confirmed","Completed","Cancelled","Extra payment"].map(function(o){ var op = h("option", {text:o}); if (o === b.status) op.selected = true; return op; }));
+    if (["Confirmed","Completed","Cancelled","Extra payment"].indexOf(b.status) < 0){
+      var keep = h("option", {text:b.status || "Not set"}); keep.value = b.status; keep.selected = true;
+      status.insertBefore(keep, status.firstChild);
+    }
+    var notes = h("textarea", {id:"e-notes", rows:"2"}); notes.value = b.notes;
+    var msg = h("div", {hidden:""});
+    var saveBtn = h("button", {type:"submit", class:"btn", text:"Save changes"});
+    var ro = h("div", {class:"ro"}, [
+      h("div", {}, [h("span", {text:"Booking"}), h("b", {text:b.id + " · " + b.src})]),
+      h("div", {}, [h("span", {text:isDirect ? "Paid, incl. GST" : "Airbnb code"}), h("b", {text:isDirect ? rs(b.total) : (b.code || "–")})]),
+      h("div", {}, [h("span", {text:"Earnings, excl. GST"}), h("b", {text:rs(b.earn)})]),
+      h("div", {}, [h("span", {text:isDirect ? "GST" : "Airbnb fee · GST"}), h("b", {text:isDirect ? rs(b.gst) : rs(b.fee) + " · " + rs(b.gst)})])
+    ]);
+    var fields = h("div", {class:"formgrid"}, [
+      ro,
+      h("div", {class:"row2"}, [h("label", {for:"e-guest"}, ["Guest name", inp("e-guest", "text", b.guest, {autocomplete:"off"})]),
+                               h("label", {for:"e-phone"}, ["Phone", inp("e-phone", "tel", b.phone, {inputmode:"tel", autocomplete:"off", placeholder:"+91 98xxx xxxxx"})])]),
+      h("fieldset", {}, [h("legend", {text:"Flat"}), flatSeg]),
+      h("div", {class:"row2"}, [h("label", {for:"e-ci"}, ["Check-in", inp("e-ci", "date", b.ci)]), h("label", {for:"e-co"}, ["Check-out", inp("e-co", "date", b.co)])]),
+      h("div", {class:"row2"}, [h("label", {for:"e-guests"}, ["Guests", inp("e-guests", "number", b.guests, {min:"1", max:"20", inputmode:"numeric"})]),
+                               h("label", {for:"e-status"}, ["Status", status])]),
+      isDirect ? h("label", {for:"e-gst"}, ["GST in the amount paid (₹)", inp("e-gst", "number", b.gst, {min:"0", step:"1", inputmode:"numeric"})]) : null,
+      h("label", {for:"e-notes"}, ["Notes", notes]),
+      h("p", {class:"hint", style:"margin:0", text: isDirect ? "The amount paid comes from the Payments tab. Change it there if it is wrong." : "Amounts come from Airbnb and can't be edited here."}),
+      msg
+    ]);
+    var form = h("form", {class:"sheet", role:"dialog", "aria-modal":"true", "aria-labelledby":"e-title", novalidate:""}, [
+      h("div", {class:"sheethead"}, [
+        h("button", {type:"button", class:"iconbtn plain", "aria-label":"Close", onclick:close}, [svgX()]),
+        h("h2", {id:"e-title", text:"Edit reservation"}),
+        h("span")]),
+      h("div", {class:"sheetbody"}, [fields]),
+      h("div", {class:"sheetfoot"}, [h("button", {type:"button", class:"btn link", text:"Cancel", onclick:close}), saveBtn])
+    ]);
+    var sheet = form;
+    var scrim = h("div", {class:"scrim", onclick:function(e){ if (e.target === scrim && !busy) close(); }}, [sheet]);
+    function onKey(e){ if (e.key === "Escape" && !busy) close(); }
+    function close(){ if (busy) return; document.removeEventListener("keydown", onKey); scrim.remove(); document.body.style.overflow = ""; if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+    function say(kind, text){ msg.hidden = false; msg.className = "note " + kind; msg.textContent = text; }
+    document.addEventListener("keydown", onKey);
+    document.body.appendChild(scrim); document.body.style.overflow = "hidden";
+    f["e-phone"].focus();
+
+    form.addEventListener("submit", function(ev){
+      ev.preventDefault();
+      if (busy || !mcp) return;
+      var flatEl = sheet.querySelector('input[name="e-flat"]:checked');
+      var d = {flat:flatEl ? flatEl.value : b.flat, guest:f["e-guest"].value.trim(), phone:f["e-phone"].value.trim(),
+               ci:f["e-ci"].value, co:f["e-co"].value, guests:f["e-guests"].value ? Number(f["e-guests"].value) : "",
+               status:status.value, notes:notes.value.trim(), gst: isDirect ? (Number(f["e-gst"].value) || 0) : b.gst};
+      if (!d.guest) return say("bad", "Add the guest's name.");
+      if ((d.ci && !d.co) || (!d.ci && d.co)) return say("bad", "Add both check-in and check-out, or leave both empty.");
+      if (d.ci && d.co && isoToDays(d.co) <= isoToDays(d.ci)) return say("bad", "Check-out must be after check-in.");
+      if (b.ci && !d.ci) return say("bad", "Dates can't be removed once set.");
+      if (isDirect && (d.gst < 0 || (b.total > 0 && d.gst >= b.total))) return say("bad", "GST must be less than the amount paid.");
+      busy = true; saveBtn.disabled = true; saveBtn.textContent = "Saving…";
+      saveEdit(b, d).then(function(){
+        busy = false; close(); toast("Saved " + b.id + " to the sheet");
+        return reload();
+      }).catch(function(e){
+        busy = false; saveBtn.disabled = false; saveBtn.textContent = "Save changes";
+        say("bad", (e && e.userText) || (errText(e) + " Some changes may have been saved. Check the sheet before trying again."));
+      });
+    });
+  }
+  function svgX(){ var v = s("svg", {viewBox:"0 0 24 24", fill:"none", stroke:"currentColor", "stroke-width":"2.4", "stroke-linecap":"round", "aria-hidden":"true"}); v.appendChild(s("path", {d:"M6 6l12 12M18 6L6 18"})); return v; }
+
+  function saveEdit(orig, d){
+    return readSheet().then(function(s){
+      var cur = s.bookings.filter(function(x){ return x.id === orig.id; })[0];
+      if (!cur){ var e = new Error("gone"); e.userText = "Booking " + orig.id + " is no longer in the sheet. Reload and check."; throw e; }
+      var r = cur.row, isDirect = cur.src === "Direct";
+      var writes = [];
+      // C:H  flat, guest, phone, guests, check-in, check-out
+      writes.push(["Bookings!C" + r + ":H" + r, [d.flat, safeText(d.guest), d.phone ? "'" + d.phone : "", d.guests, d.ci ? dateFormula(d.ci) : "", d.co ? dateFormula(d.co) : ""]]);
+      if (isDirect && d.gst !== cur.gst) writes.push(["Bookings!K" + r, [d.gst]]);
+      // Q:S  status, Airbnb code (unchanged), notes
+      writes.push(["Bookings!Q" + r + ":S" + r, [d.status, safeText(cur.code), safeText(d.notes)]]);
+      var chain = writes.reduce(function(p, w){ return p.then(function(){ return call("update_formulas", {spreadsheetId:SHEET, range:w[0], formulas:[w[1]]}); }); }, Promise.resolve());
+
+      // Keep newest-first order when check-in changes: move the row, then rewrite its formulas for the new row number.
+      if (d.ci && d.ci !== cur.ci){
+        chain = chain.then(function(){
+          var dest = targetRow(s, d.ci, cur.id) - 1;          // 0-based index, before the move
+          if (dest === r - 1 || dest === r) return;               // already in place
+          var newRow = (dest > r - 1 ? dest - 1 : dest) + 1;
+          return call("update_spreadsheet", {spreadsheetId:SHEET, requests:[{moveDimension:{source:{sheetId:window.BD_BOOKINGS_GID, dimension:"ROWS", startIndex:r-1, endIndex:r}, destinationIndex:dest}}]})
+            .then(function(){
+              var n = newRow, nightsF = '=IF(AND(G'+n+'<>"",H'+n+'<>""),H'+n+'-G'+n+',"")';
+              if (isDirect) return call("update_formulas", {spreadsheetId:SHEET, range:"Bookings!I"+n+":N"+n,
+                formulas:[[nightsF, "=SUMIFS(Payments!$D:$D,Payments!$J:$J,A"+n+")", d.gst, "=J"+n+"-K"+n, 0, "=L"+n+"-M"+n+"+P"+n]]});
+              return call("update_formulas", {spreadsheetId:SHEET, range:"Bookings!I"+n+":J"+n, formulas:[[nightsF, "=L"+n+"+K"+n]]})
+                .then(function(){ return call("update_formulas", {spreadsheetId:SHEET, range:"Bookings!N"+n, formulas:[["=L"+n+"-M"+n+"+P"+n]]}); });
+            });
+        });
+      }
+      // Direct bookings: keep the Payments copy of flat and dates in step (columns G, H, I).
+      if (isDirect && (d.flat !== cur.flat || d.ci !== cur.ci || d.co !== cur.co)){
+        chain = chain.then(function(){
+          return s.payRows.filter(function(p){ return p.id === cur.id; }).reduce(function(p, pr){
+            return p.then(function(){ return call("update_formulas", {spreadsheetId:SHEET, range:"Payments!G"+pr.row+":I"+pr.row,
+              formulas:[[d.flat, d.ci ? dateFormula(d.ci) : "", d.co ? dateFormula(d.co) : ""]]}); });
+          }, Promise.resolve());
+        });
+      }
+      return chain;
+    });
+  }
+
+  // ---------- NEW BOOKING FORM ----------
+  function showMsg(kind, nodes){
+    var box = $("msg"); box.textContent = ""; box.className = "note " + kind; box.hidden = false;
+    nodes.forEach(function(n){ box.appendChild(typeof n === "string" ? document.createTextNode(n) : n); });
+  }
+  function hideMsg(){ $("msg").hidden = true; }
+  function sheetLink(text){ return h("a", {href:window.BD_SHEET_URL(), target:"_blank", rel:"noopener", text:text || "Open the sheet"}); }
+
+  function updateStay(){
+    var ci = $("checkin").value, co = $("checkout").value, el = clear($("stay"));
+    if (!ci || !co){ el.textContent = "Pick the dates to see nights."; return; }
+    var n = isoToDays(co) - isoToDays(ci);
+    if (n <= 0){ el.textContent = "Check-out must be after check-in."; return; }
+    var amt = Number($("amount").value);
+    el.appendChild(h("b", {text:plural(n, "night")}));
+    if (amt > 0) el.appendChild(document.createTextNode(" · ₹" + inr.format(Math.round(amt / n)) + " a night"));
+  }
+  function collect(){
+    return {flat:document.querySelector('input[name="flat"]:checked').value, guest:$("guest").value.trim(), phone:$("phone").value.trim(),
+      ci:$("checkin").value, co:$("checkout").value, guests:$("guests").value ? Number($("guests").value) : "",
+      amount:Number($("amount").value), gst:Number($("gst").value) || 0, paidon:$("paidon").value,
+      mode:$("mode").value, upinote:$("upinote").value.trim(), notes:$("notes").value.trim()};
+  }
+  function validate(d){
+    if (!d.guest) return ["guest","Add the guest's name."];
+    if (!d.ci || !d.co) return ["checkin","Add check-in and check-out dates."];
+    if (isoToDays(d.co) <= isoToDays(d.ci)) return ["checkout","Check-out must be after check-in."];
+    if (!(d.amount > 0)) return ["amount","Add the amount paid."];
+    if (d.gst < 0 || d.gst >= d.amount) return ["gst","GST must be less than the amount paid. Leave it at 0 if you did not charge GST."];
+    if (!d.paidon) return ["paidon","Add the payment date."];
+    return null;
+  }
+  function payRow(d, id, pid){ return [pid, dateFormula(d.paidon), safeText(d.guest), d.amount, d.mode, safeText(d.upinote), d.flat, dateFormula(d.ci), dateFormula(d.co), id]; }
+  function writePayment(job){ return call("update_formulas", {spreadsheetId:SHEET, range:"Payments!A"+job.payRow+":J"+job.payRow, formulas:[payRow(job.d, job.id, job.pid)]}); }
+
+  function finish(job){
+    pending = null; $("retrypay").hidden = true;
+    showMsg("ok", ["Saved " + job.id + ": " + job.d.guest + ", " + job.d.flat + ", " + pretty(job.d.ci) + " to " + pretty(job.d.co) + ", ₹" + inr.format(job.d.amount) + ". ",
+      h("button", {type:"button", class:"link", text:"See it in Bookings", onclick:function(){ view.seg = "all"; view.q = job.id; $("q").value = job.id; go("bookings"); }})]);
+    ["guest","phone","checkin","checkout","guests","amount","upinote","notes"].forEach(function(k){ $(k).value = ""; });
+    $("gst").value = "0"; $("paidon").value = todayISO(); overlapOk = false; updateStay();
+    reload();
+  }
+
+  function save(ev){
+    ev.preventDefault();
+    if (busy || !mcp) return;
+    var d = collect(), bad = validate(d);
+    if (bad){ showMsg("bad", [bad[1]]); $(bad[0]).focus(); return; }
+    busy = true; $("save").disabled = true; $("save").textContent = "Checking…";
+    readSheet().then(function(s){
+      var clash = s.bookings.filter(function(b){ return b.flat === d.flat && b.status !== "Cancelled" && b.ci && b.co && isoToDays(b.ci) < isoToDays(d.co) && isoToDays(d.ci) < isoToDays(b.co); });
+      if (clash.length && !overlapOk){
+        var cb = h("input", {type:"checkbox", id:"overlap-ok", onchange:function(){ overlapOk = cb.checked; }});
+        showMsg("warn", ["These dates overlap in " + d.flat + " with " + clash.map(function(b){ return b.id + " " + b.guest + " (" + pretty(b.ci) + " to " + pretty(b.co) + ")"; }).join(", ") + ".",
+          h("label", {for:"overlap-ok"}, [cb, "Save anyway, these dates are correct"])]);
+        return "stopped";
+      }
+      $("save").textContent = "Saving…";
+      var r = targetRow(s, d.ci, null), id = s.nextId;
+      var status = isoToDays(d.co) <= isoToDays(todayISO()) ? "Completed" : "Confirmed";
+      var booking = [id, "Direct", d.flat, safeText(d.guest), d.phone ? "'" + d.phone : "", d.guests, dateFormula(d.ci), dateFormula(d.co),
+        '=IF(AND(G'+r+'<>"",H'+r+'<>""),H'+r+'-G'+r+',"")', "=SUMIFS(Payments!$D:$D,Payments!$J:$J,A"+r+")", d.gst, "=J"+r+"-K"+r, 0, "=L"+r+"-M"+r+"+P"+r, 0, 0,
+        status, "", safeText(d.notes)];
+      var job = {d:d, id:id, pid:s.nextPay, payRow:s.nextPayRow};
+      var makeRoom = r <= s.lastRow
+        ? call("insert_dimension", {spreadsheetId:SHEET, sheetId:window.BD_BOOKINGS_GID, dimension:"ROWS", startIndex:r-1, endIndex:r, inheritFromBefore:r > 2})
+        : Promise.resolve();
+      return makeRoom
+        .then(function(){ return call("update_formulas", {spreadsheetId:SHEET, range:"Bookings!A"+r+":S"+r, formulas:[booking]}); })
+        .then(function(){ pending = job; return writePayment(job); })
+        .then(function(){ finish(job); });
+    }).catch(function(e){
+      if (pending){
+        $("retrypay").hidden = false;
+        showMsg("bad", ["Booking " + pending.id + " was added, but the payment row was not confirmed. " + errText(e) + " ", sheetLink("Check the Payments tab"), " before using “Add payment row again”, so it is not added twice."]);
+      } else if (e && (e.code === "server_unavailable" || e.code === "upstream_error")){
+        showMsg("bad", [errText(e) + " The booking may or may not have been saved. ", sheetLink("Check the sheet"), " before saving again."]);
+      } else showMsg("bad", [errText(e)]);
+    }).then(function(){ busy = false; $("save").disabled = false; $("save").textContent = "Save booking"; });
+  }
+  function retryPay(){
+    if (!pending || busy) return;
+    busy = true; $("retrypay").disabled = true;
+    var job = pending;
+    readSheet().then(function(s){ job.payRow = s.nextPayRow; job.pid = s.nextPay; return writePayment(job); })
+      .then(function(){ finish(job); })
+      .catch(function(e){ showMsg("bad", ["The payment row still failed. " + errText(e) + " ", sheetLink("Check the sheet")]); })
+      .then(function(){ busy = false; $("retrypay").disabled = false; });
+  }
+
+  // ---------- routing & loading ----------
+  var VIEWS = ["dashboard","bookings","new"];
+  function current(){ var v = (location.hash || "").slice(1); return VIEWS.indexOf(v) >= 0 ? v : "dashboard"; }
+  function go(v){ if (location.hash !== "#" + v) location.hash = v; else show(); }
+  function show(){
+    var v = current();
+    VIEWS.forEach(function(x){ $("v-" + x).hidden = x !== v; });
+    document.querySelectorAll(".tab").forEach(function(t){ if (t.getAttribute("data-v") === v) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current"); });
+    if (S){ if (v === "dashboard"){ renderToday(); renderAlerts(); renderKpis(); } if (v === "bookings") renderList(); }
+    window.scrollTo(0, 0);
+  }
+  function renderAll(){ renderToday(); renderAlerts(); renderKpis(); renderList(); }
+  function setSync(t, bad){ var el = $("sync"); el.textContent = t; el.className = "sync" + (bad ? " bad" : ""); }
+  function loadingState(){
+    ["todaylist","kpis","list"].forEach(function(id){ clear($(id)).appendChild(h("p", {class:"empty", text:"Loading from the sheet…"})); });
+  }
+  function reload(){
+    if (!mcp) return Promise.resolve();
+    $("refresh").classList.add("spin");
+    return readSheet().then(function(s){
+      S = s; renderAll(); $("save").disabled = false;
+      setSync("Updated " + s.at.toLocaleTimeString("en-IN", {hour:"numeric", minute:"2-digit"}));
+    }).catch(function(e){
+      setSync("Not loaded", true);
+      var err = h("p", {class:"note bad", text:errText(e)});
+      clear($("todaylist")).appendChild(err);
+      clear($("list")).appendChild(err.cloneNode(true));
+    }).then(function(){ $("refresh").classList.remove("spin"); });
+  }
+
+  window.addEventListener("hashchange", show);
+  var rz = null; window.addEventListener("resize", function(){ clearTimeout(rz); rz = setTimeout(function(){ if (S && current() === "dashboard") renderChart(); }, 150); });
+  $("refresh").addEventListener("click", function(){ reload(); });
+  $("mprev").addEventListener("click", function(){ var m = view.month.m - 1, y = view.month.y; if (m < 1){ m = 12; y--; } view.month = {y:y, m:m}; if (S) renderKpis(); });
+  $("mnext").addEventListener("click", function(){ var m = view.month.m + 1, y = view.month.y; if (m > 12){ m = 1; y++; } view.month = {y:y, m:m}; if (S) renderKpis(); });
+  var qt = null;
+  $("q").addEventListener("input", function(){ clearTimeout(qt); qt = setTimeout(function(){ view.q = $("q").value; if (S) renderList(); }, 120); });
+  $("paidon").value = todayISO();
+  ["checkin","checkout","amount"].forEach(function(k){ $(k).addEventListener("input", updateStay); });
+  ["checkin","checkout"].forEach(function(k){ $(k).addEventListener("change", function(){ overlapOk = false; hideMsg(); }); });
+  $("checkin").addEventListener("change", function(){ if ($("checkin").value && !$("checkout").value){ $("checkout").value = daysToISO(isoToDays($("checkin").value) + 1); updateStay(); } });
+  $("form").addEventListener("submit", save);
+  $("retrypay").addEventListener("click", retryPay);
+  updateStay(); show(); loadingState();
+  $("todayline").textContent = new Date().toLocaleDateString("en-IN", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+
+  claude.use("mcp").then(function(m){
+    if (!m){ setSync("Not connected", true); clear($("todaylist")).appendChild(h("p", {class:"note bad", text:"Connectors don't work in this view. Open the page in claude.ai."})); return; }
+    mcp = m; reload();
+  });
+})();
+</script>
+
+</body></html>

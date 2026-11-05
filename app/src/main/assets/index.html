@@ -200,6 +200,20 @@ nav.tabs .in{max-width:520px;margin:0 auto;display:grid;grid-template-columns:re
 .tab[aria-current="page"]{color:var(--accent)}
 .toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#222;color:#fff;padding:12px 18px;border-radius:8px;font-size:.9rem;font-weight:600;z-index:30;box-shadow:var(--shadow);max-width:calc(100% - 40px)}
 .foot{color:var(--muted);font-size:.875rem;text-align:center}
+.sheetline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:.85rem;margin-top:6px}
+.sheetline b{color:var(--fg);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60vw}
+.badge{display:inline-block;font-size:.72rem;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--soft);color:var(--fg);border:1px solid var(--line2)}
+.badge.view{background:var(--warn-bg);color:var(--warn);border-color:#f5d9b8}
+.topbtns{display:flex;gap:8px}
+.ptr{position:fixed;left:50%;top:0;transform:translate(-50%,-48px);z-index:15;background:#fff;border:1px solid var(--line2);box-shadow:var(--shadow-sm);border-radius:999px;padding:8px 14px;font-size:.8rem;font-weight:700;color:var(--fg);transition:transform .15s}
+.set{display:grid;gap:0;border:1px solid var(--line2);border-radius:12px;overflow:hidden}
+.set .row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px;border-top:1px solid var(--line)}
+.set .row:first-child{border-top:0}
+.set .row span{color:var(--muted);font-size:.85rem;display:block}
+.set .row b{display:block;font-weight:700;overflow-wrap:anywhere}
+.set .row .btn{padding:10px 14px;font-size:.9rem;flex:none}
+.set h3{padding:14px 16px 0}
+nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
 .foot a{color:var(--fg);font-weight:600}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -212,9 +226,13 @@ nav.tabs .in{max-width:520px;margin:0 auto;display:grid;grid-template-columns:re
       <div>
         <h1 id="h-dash">Today</h1>
         <p class="sub" id="todayline"></p>
+        <p class="sheetline" id="sheetline"></p>
       </div>
       <div style="display:grid;justify-items:end;gap:4px">
+        <div class="topbtns">
+        <a class="iconbtn" id="gear" href="#settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
         <button class="iconbtn" id="refresh" type="button" aria-label="Reload from sheet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+        </div>
         <span class="sync" id="sync">Connecting…</span>
       </div>
     </div>
@@ -315,6 +333,29 @@ nav.tabs .in{max-width:520px;margin:0 auto;display:grid;grid-template-columns:re
   </section>
 </div>
 
+<div class="app">
+  <!-- SETTINGS -->
+  <section class="screen" id="v-settings" aria-labelledby="h-set" hidden>
+    <div class="top" style="align-items:center">
+      <div><h1 id="h-set">Settings</h1></div>
+      <a class="iconbtn" href="#dashboard" aria-label="Close settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+    </div>
+    <div class="set" aria-label="Account">
+      <h3>Account</h3>
+      <div class="row"><div style="min-width:0"><span>Signed in as</span><b id="s-email"></b></div><button type="button" class="btn ghost" id="s-switch">Switch</button></div>
+      <div class="row"><div><span>Sign out of Booking Desk on this phone</span></div><button type="button" class="btn ghost" id="s-out">Sign out</button></div>
+    </div>
+    <div class="set" aria-label="Sheet">
+      <h3>Sheet</h3>
+      <div class="row"><div style="min-width:0"><span>Bookings come from</span><b id="s-sheet"></b></div><button type="button" class="btn ghost" id="s-change">Change</button></div>
+      <div class="row"><div><span>Your access</span><b id="s-access"></b></div></div>
+      <div class="row"><a id="s-open" href="#" target="_blank" rel="noopener" style="color:var(--fg);font-weight:700">Open in Google Sheets</a></div>
+    </div>
+    <p class="note bad" id="s-msg" hidden></p>
+    <p class="foot" id="s-version"></p>
+  </section>
+</div>
+
 <nav class="tabs" aria-label="Sections"><div class="in">
   <a class="tab" href="#dashboard" data-v="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>Today</a>
   <a class="tab" href="#bookings" data-v="bookings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Bookings</a>
@@ -378,7 +419,7 @@ nav.tabs .in{max-width:520px;margin:0 auto;display:grid;grid-template-columns:re
     var c = e && e.code;
     if (c === "view_only") return "You have view-only access to this sheet, so changes can't be saved. Ask the sheet owner for Editor access.";
     if (c === "no_access") return "Your Google account can't open this sheet. Ask the owner to share it with you.";
-    if (c === "sheet_not_found") return "Sheet not found. Check the link under Change sheet.";
+    if (c === "sheet_not_found") return "Sheet not found. Pick it again in Settings → Change.";
     if (c === "signin") return e.message;
     if (c === "offline") return "No internet connection. Check your connection and pull to reload.";
     if (c === "server_not_connected") return "Google Sheets is not connected. Add it in claude.ai Settings → Connectors, then reload this page.";
@@ -739,6 +780,7 @@ nav.tabs .in{max-width:520px;margin:0 auto;display:grid;grid-template-columns:re
   // ---------- EDITOR (bottom sheet) ----------
   var lastFocus = null;
   function openEditor(b){
+    if (window.BD_ACCESS === "viewer"){ toast("View only. Ask the sheet owner for Editor access to make changes."); return; }
     lastFocus = document.activeElement;
     var isDirect = b.src === "Direct";
     var f = {};
@@ -950,18 +992,85 @@ nav.tabs .in{max-width:520px;margin:0 auto;display:grid;grid-template-columns:re
   }
 
   // ---------- routing & loading ----------
-  var VIEWS = ["dashboard","bookings","new"];
-  function current(){ var v = (location.hash || "").slice(1); return VIEWS.indexOf(v) >= 0 ? v : "dashboard"; }
+  var VIEWS = ["dashboard","bookings","new","settings"];
+  function current(){
+    var v = (location.hash || "").slice(1);
+    if (v === "new" && window.BD_ACCESS === "viewer") return "dashboard";
+    return VIEWS.indexOf(v) >= 0 ? v : "dashboard";
+  }
   function go(v){ if (location.hash !== "#" + v) location.hash = v; else show(); }
   function show(){
     var v = current();
     VIEWS.forEach(function(x){ $("v-" + x).hidden = x !== v; });
     document.querySelectorAll(".tab").forEach(function(t){ if (t.getAttribute("data-v") === v) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current"); });
     if (S){ if (v === "dashboard"){ renderToday(); renderAlerts(); renderKpis(); } if (v === "bookings") renderList(); }
+    if (v === "settings") renderSettings();
     window.scrollTo(0, 0);
   }
   function renderAll(){ renderToday(); renderAlerts(); renderKpis(); renderList(); }
   function setSync(t, bad){ var el = $("sync"); el.textContent = t; el.className = "sync" + (bad ? " bad" : ""); }
+  var lastSync = 0;
+  function ago(){
+    if (!lastSync) return;
+    var m = Math.floor((Date.now() - lastSync) / 60000);
+    setSync("Synced " + (m < 1 ? "just now" : m < 60 ? m + " min ago" : "at " + new Date(lastSync).toLocaleTimeString("en-IN", {hour:"numeric", minute:"2-digit"})));
+  }
+  setInterval(ago, 30000);
+
+  // ---------- account, sheet & access ----------
+  function info(){ return window.BDApp ? BDApp.info() : {email:"", sheetName:"", sheetUrl:"#", access:"editor", version:""}; }
+  function applyAccess(){
+    var i = info(), viewer = i.access === "viewer";
+    var line = clear($("sheetline"));
+    if (i.sheetName) line.appendChild(h("b", {text:i.sheetName}));
+    if (viewer) line.appendChild(h("span", {class:"badge view", text:"View only"}));
+    var nt = document.querySelector('.tab[data-v="new"]'); if (nt) nt.hidden = viewer;
+    document.querySelector("nav.tabs").classList.toggle("two", viewer);
+    if (viewer && location.hash === "#new") go("dashboard");
+  }
+  function renderSettings(){
+    var i = info();
+    $("s-email").textContent = i.email || "Not signed in";
+    $("s-sheet").textContent = i.sheetName || "No sheet chosen";
+    $("s-access").textContent = i.access === "viewer" ? "View only. Ask the sheet owner for Editor access to add or change bookings." : "Editor. You can add and change bookings.";
+    $("s-open").href = i.sheetUrl || "#";
+    $("s-version").textContent = "Booking Desk" + (i.version ? " " + i.version : "");
+    $("s-msg").hidden = true;
+    $("s-out").textContent = "Sign out"; outArmed = false;
+  }
+  var outArmed = false;
+  $("s-switch").addEventListener("click", function(){
+    if (!window.BDApp) return;
+    BDApp.switchAccount().catch(function(e){ $("s-msg").hidden = false; $("s-msg").textContent = (e && e.message) || "Couldn't switch account."; });
+  });
+  $("s-out").addEventListener("click", function(){
+    if (!window.BDApp) return;
+    if (!outArmed){ outArmed = true; $("s-out").textContent = "Tap again to sign out"; return; }
+    BDApp.signOut();
+  });
+  $("s-change").addEventListener("click", function(){ if (window.BDApp) BDApp.changeSheet(); });
+
+  // ---------- pull to refresh, and refresh when the app comes back ----------
+  var ptr = h("div", {class:"ptr", "aria-hidden":"true", text:"Pull to refresh"}); document.body.appendChild(ptr);
+  var py = null, pd = 0;
+  function overlayOpen(){ return document.querySelector(".scrim") || document.getElementById("bdpanel"); }
+  window.addEventListener("touchstart", function(e){ py = (window.scrollY <= 0 && !overlayOpen() && current() !== "settings") ? e.touches[0].clientY : null; pd = 0; }, {passive:true});
+  window.addEventListener("touchmove", function(e){
+    if (py === null) return;
+    pd = e.touches[0].clientY - py;
+    if (pd <= 0){ ptr.style.transform = ""; return; }
+    var y = Math.min(pd / 2, 60) - 48;
+    ptr.style.transform = "translate(-50%," + y + "px)";
+    ptr.textContent = pd > 120 ? "Release to refresh" : "Pull to refresh";
+  }, {passive:true});
+  window.addEventListener("touchend", function(){
+    if (py !== null && pd > 120){ ptr.textContent = "Refreshing…"; reload().then(function(){ ptr.style.transform = ""; }); }
+    else ptr.style.transform = "";
+    py = null; pd = 0;
+  });
+  document.addEventListener("visibilitychange", function(){
+    if (document.visibilityState === "visible" && mcp && !busy && Date.now() - lastSync > 60000) reload();
+  });
   function loadingState(){
     ["todaylist","kpis","list"].forEach(function(id){ clear($(id)).appendChild(h("p", {class:"empty", text:"Loading from the sheet…"})); });
   }
@@ -970,13 +1079,13 @@ nav.tabs .in{max-width:520px;margin:0 auto;display:grid;grid-template-columns:re
     $("refresh").classList.add("spin");
     return readSheet().then(function(s){
       S = s; renderAll(); $("save").disabled = false;
-      setSync("Updated " + s.at.toLocaleTimeString("en-IN", {hour:"numeric", minute:"2-digit"}));
+      lastSync = Date.now(); ago();
     }).catch(function(e){
       setSync("Not loaded", true);
       var err = h("p", {class:"note bad", text:errText(e)});
       clear($("todaylist")).appendChild(err);
       clear($("list")).appendChild(err.cloneNode(true));
-    }).then(function(){ $("refresh").classList.remove("spin"); });
+    }).then(function(){ $("refresh").classList.remove("spin"); if (window.BDApp) BDApp.loaded(); });
   }
 
   window.addEventListener("hashchange", show);
@@ -997,7 +1106,7 @@ nav.tabs .in{max-width:520px;margin:0 auto;display:grid;grid-template-columns:re
 
   claude.use("mcp").then(function(m){
     if (!m){ setSync("Not connected", true); clear($("todaylist")).appendChild(h("p", {class:"note bad", text:"Connectors don't work in this view. Open the page in claude.ai."})); return; }
-    mcp = m; reload();
+    mcp = m; applyAccess(); show(); reload();
   });
 })();
 </script>

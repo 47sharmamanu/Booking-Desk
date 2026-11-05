@@ -1,5 +1,7 @@
 package com.bookingdesk.app
 
+import android.accounts.Account
+import android.accounts.AccountManager
 import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -26,25 +28,46 @@ import org.json.JSONObject
 class MainActivity : ComponentActivity() {
 
     companion object {
-        // Read and write Google Sheets the user can already open. No other Google data.
-        const val SCOPE = "https://www.googleapis.com/auth/spreadsheets"
+        // Read and write Google Sheets the user can already open, and see the names of their Drive files
+        // (to list their sheets on the "Choose your sheet" screen). No other Google data.
+        val SCOPES = listOf(
+            Scope("https://www.googleapis.com/auth/spreadsheets"),
+            Scope("https://www.googleapis.com/auth/drive.metadata.readonly")
+        )
         const val HOST = "appassets.androidplatform.net"
     }
 
     private lateinit var web: WebView
     private val prefs by lazy { getSharedPreferences("booking_desk", MODE_PRIVATE) }
     private var pendingCb: String? = null
+    // Account picked in the chooser, saved only once Google grants access.
+    private var pendingAccount: String? = null
+
+    private val chooseLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+            val cb = pendingCb ?: return@registerForActivityResult
+            pendingCb = null
+            val name = res.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
+            if (res.resultCode != RESULT_OK || name.isNullOrBlank()) {
+                deliver(cb, null, "Sign-in was cancelled.")
+            } else {
+                authorize(cb, name)
+            }
+        }
 
     private val authLauncher =
         registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
             val cb = pendingCb ?: return@registerForActivityResult
             pendingCb = null
+            val name = pendingAccount
+            pendingAccount = null
             if (res.resultCode != RESULT_OK) {
                 deliver(cb, null, "Google sign-in was cancelled.")
                 return@registerForActivityResult
             }
             try {
                 val r = Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(res.data)
+                if (r.accessToken != null && name != null) saveAccount(name)
                 deliver(cb, r.accessToken, if (r.accessToken == null) "Google gave no access token." else null)
             } catch (e: ApiException) {
                 deliver(cb, null, "Google sign-in failed (code ${e.statusCode}).")
@@ -95,8 +118,33 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun authorize(cb: String) {
-        val req = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(SCOPE))).build()
+    private fun account(): String = prefs.getString("account", "") ?: ""
+
+    private fun saveAccount(name: String) {
+        // A different account may not be able to open the old sheet, so the sheet is kept only for the same account.
+        if (name != account()) prefs.edit().putString("account", name).remove("sheet_id").apply()
+    }
+
+    // Shows Android's account chooser (with "Add account"), then asks Google for access for that account.
+    private fun chooseAccount(cb: String) {
+        val current = account().takeIf { it.isNotBlank() }?.let { Account(it, "com.google") }
+        val intent = AccountManager.newChooseAccountIntent(
+            current, null, arrayOf("com.google"), null, null, null, null
+        )
+        pendingCb = cb
+        try {
+            chooseLauncher.launch(intent)
+        } catch (e: Exception) {
+            pendingCb = null
+            deliver(cb, null, "This phone couldn't show the Google account list.")
+        }
+    }
+
+    private fun authorize(cb: String, name: String) {
+        val req = AuthorizationRequest.builder()
+            .setRequestedScopes(SCOPES)
+            .setAccount(Account(name, "com.google"))
+            .build()
         Identity.getAuthorizationClient(this).authorize(req)
             .addOnSuccessListener { r ->
                 if (r.hasResolution()) {
@@ -105,9 +153,11 @@ class MainActivity : ComponentActivity() {
                         deliver(cb, null, "Google sign-in could not start.")
                     } else {
                         pendingCb = cb
+                        pendingAccount = name
                         authLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
                     }
                 } else {
+                    if (r.accessToken != null) saveAccount(name)
                     deliver(cb, r.accessToken, if (r.accessToken == null) "Google gave no access token." else null)
                 }
             }
@@ -136,7 +186,28 @@ class MainActivity : ComponentActivity() {
         fun clearSheet() { prefs.edit().remove("sheet_id").apply() }
 
         @JavascriptInterface
-        fun requestToken(cb: String) { runOnUiThread { authorize(cb) } }
+        fun getAccount(): String = account()
+
+        // Sign in or switch account: always shows the account chooser.
+        @JavascriptInterface
+        fun signIn(cb: String) { runOnUiThread { chooseAccount(cb) } }
+
+        // Fresh token for the saved account (no chooser). If no account is saved, the page shows the sign-in screen.
+        @JavascriptInterface
+        fun requestToken(cb: String) {
+            runOnUiThread {
+                val name = account()
+                if (name.isBlank()) deliver(cb, null, "Please sign in with Google.") else authorize(cb, name)
+            }
+        }
+
+        @JavascriptInterface
+        fun signOut() { prefs.edit().remove("account").remove("sheet_id").apply() }
+
+        @JavascriptInterface
+        fun version(): String = try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+        } catch (e: Exception) { "" }
 
         @JavascriptInterface
         fun copy(text: String) {

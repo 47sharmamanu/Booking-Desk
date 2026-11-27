@@ -543,10 +543,17 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
     return {k:"", t:"Completed"};
   }
 
-  // Money lost on a cancelled booking: what it would have earned minus what was kept. 0 if the original is not recorded.
+  // A cancelled row is "not checked yet" when its Earnings is blank or (with an Original earnings column) that column is blank.
+  // Such a row counts as 0 so an amount nobody has confirmed never inflates a month.
+  function unchecked(b){
+    return b.status === "Cancelled" && (b.earnBlank || (BKMAP.orig !== undefined && b.orig === null));
+  }
+  // What a row really earned: a cancelled row counts only what was kept.
+  function keptOf(b){ return unchecked(b) ? 0 : b.earn; }
+  // Money lost on a cancelled booking: what it would have earned minus what was kept. 0 if not checked yet.
   function lostOn(b){
-    if (b.status !== "Cancelled" || b.orig === null) return 0;
-    return Math.max(0, b.orig - (b.earnBlank ? 0 : b.earn));
+    if (b.status !== "Cancelled" || b.orig === null || unchecked(b)) return 0;
+    return Math.max(0, b.orig - b.earn);
   }
 
   function monthStats(y, m, flat){
@@ -563,9 +570,9 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
         // Lost money = Original earnings minus what was kept, shown on its own and never added to earnings.
         if (c1 >= start && c1 < end){
           st.cancelled++;
-          var kept = b.earnBlank ? 0 : b.earn;
+          var kept = keptOf(b);
           st.earn += kept; if (st.by[b.flat]) st.by[b.flat].earn += kept;
-          if (b.earnBlank) st.unentered++;
+          if (unchecked(b)) st.unentered++;
           var lost = lostOn(b); if (lost > 0){ st.lost += lost; st.lostN++; }
         }
         return;
@@ -594,7 +601,7 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
     var line1 = [b.flat || "Flat not known", range(b)].join(" · ");
     var lostAmt = lostOn(b);
     var line2 = [b.nights ? plural(b.nights, "night") : null, b.guests ? plural(Number(b.guests), "guest") : null, b.src, b.id,
-      b.status === "Cancelled" ? (b.earnBlank ? "Cancelled, amount not entered" : (lostAmt > 0 ? "Lost " + rs(lostAmt) : null)) : null].filter(Boolean).join(" · ");
+      b.status === "Cancelled" ? (unchecked(b) ? "Cancelled, amount not entered" : (lostAmt > 0 ? "Lost " + rs(lostAmt) : null)) : null].filter(Boolean).join(" · ");
     var phone = b.phone ? h("span", {text:b.phone}) : h("span", {class:"addphone", text:"Add phone"});
     var acts = [], wa = waNumber(b.phone), who = b.guest || b.id;
     if (wa){
@@ -614,7 +621,7 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
       ]),
       h("span", {class:"side"}, [
         h("span", {class:"av", "aria-hidden":"true"}, [initials(b.guest), h("i", {class:flatCls})]),
-        h("span", {class:"amt", text:rs(b.earn)})
+        h("span", {class:"amt", text:rs(keptOf(b))})
       ])
     ]), acts.length ? h("div", {class:"acts"}, acts) : null]);
   }
@@ -695,10 +702,10 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
     var box = clear($("alerts")), today = isoToDays(todayISO());
     var noPhone = S.bookings.filter(function(b){ return b.status !== "Cancelled" && b.status !== "Extra payment" && b.co && isoToDays(b.co) > today && !b.phone; });
     var missing = S.bookings.filter(function(b){ return b.status !== "Cancelled" && b.status !== "Extra payment" && (!b.flat || !b.ci || !b.co); });
-    var noAmount = S.bookings.filter(function(b){ return b.status === "Cancelled" && b.earnBlank; });
+    var noAmount = S.bookings.filter(unchecked);
     if (noAmount.length) box.appendChild(h("div", {class:"alert"}, [
       h("span", {class:"ic", "aria-hidden":"true", text:"!"}),
-      h("span", {class:"tx", text:plural(noAmount.length, "cancelled booking") + " " + (noAmount.length === 1 ? "has" : "have") + " no amount entered, counted as ₹0 until you fill Earnings."}),
+      h("span", {class:"tx", text:plural(noAmount.length, "cancelled booking") + " " + (noAmount.length === 1 ? "has" : "have") + " not checked yet, counted as ₹0 until Earnings and Original earnings are filled."}),
       h("button", {type:"button", text:"Open", onclick:function(){ view.seg = "cancelled"; view.nophone = false; go("bookings"); }})]));
     if (noPhone.length) box.appendChild(h("div", {class:"alert"}, [
       h("span", {class:"ic", "aria-hidden":"true", text:"!"}),
@@ -846,7 +853,7 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
       return true;
     });
     if (view.seg === "upcoming") rows = rows.slice().sort(function(a, b){ return a.ci < b.ci ? -1 : a.ci > b.ci ? 1 : 0; });
-    $("listcount").textContent = plural(rows.length, "booking") + (rows.length ? " · " + rs(rows.reduce(function(a, b){ return a + b.earn; }, 0)) + " earned, excl. GST" : "");
+    $("listcount").textContent = plural(rows.length, "booking") + (rows.length ? " · " + rs(rows.reduce(function(a, b){ return a + keptOf(b); }, 0)) + " earned, excl. GST" : "");
     var list = clear($("list"));
     if (!rows.length){ list.appendChild(h("p", {class:"empty", text:"No bookings match these filters."})); return; }
     var lastHead = null, frag = document.createDocumentFragment();
@@ -876,13 +883,19 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
       var keep = h("option", {text:b.status || "Not set"}); keep.value = b.status; keep.selected = true;
       status.insertBefore(keep, status.firstChild);
     }
+    // Amount kept after a cancellation. Shown only while Status is Cancelled and the sheet has an Original earnings column.
+    var hasOrig = BKMAP.orig !== undefined;
+    var keptIn = inp("e-kept", "number", unchecked(b) ? "" : (b.status === "Cancelled" ? b.earn : "0"), {min:"0", step:"1", inputmode:"decimal", placeholder:"0 if fully refunded"});
+    var keptWrap = h("label", {for:"e-kept"}, ["Amount you kept from this cancellation (₹). Type 0 if the guest was refunded in full.", keptIn]);
+    function syncKept(){ keptWrap.style.display = (hasOrig && status.value === "Cancelled") ? "" : "none"; }
+    status.addEventListener("change", syncKept); syncKept();
     var notes = h("textarea", {id:"e-notes", rows:"2"}); notes.value = b.notes;
     var msg = h("div", {hidden:""});
     var saveBtn = h("button", {type:"submit", class:"btn", text:"Save changes"});
     var ro = h("div", {class:"ro"}, [
       h("div", {}, [h("span", {text:"Booking"}), h("b", {text:b.id + " · " + b.src})]),
       h("div", {}, [h("span", {text:isDirect ? "Paid, incl. GST" : "Airbnb code"}), h("b", {text:isDirect ? rs(b.total) : (b.code || "–")})]),
-      h("div", {}, [h("span", {text:"Earnings, excl. GST"}), h("b", {text:rs(b.earn)})]),
+      h("div", {}, [h("span", {text:"Earnings, excl. GST"}), h("b", {text:rs(keptOf(b))})]),
       h("div", {}, [h("span", {text:isDirect ? "GST" : "Airbnb fee · GST"}), h("b", {text:isDirect ? rs(b.gst) : rs(b.fee) + " · " + rs(b.gst)})])
     ]);
     var fields = h("div", {class:"formgrid"}, [
@@ -893,6 +906,7 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
       h("div", {class:"row2"}, [h("label", {for:"e-ci"}, ["Check-in", inp("e-ci", "date", b.ci)]), h("label", {for:"e-co"}, ["Check-out", inp("e-co", "date", b.co)])]),
       h("div", {class:"row2"}, [h("label", {for:"e-guests"}, ["Guests", inp("e-guests", "number", b.guests, {min:"1", max:"20", inputmode:"numeric"})]),
                                h("label", {for:"e-status"}, ["Status", status])]),
+      keptWrap,
       isDirect ? h("label", {for:"e-gst"}, ["GST in the amount paid (₹)", inp("e-gst", "number", b.gst, {min:"0", step:"1", inputmode:"numeric"})]) : null,
       h("label", {for:"e-notes"}, ["Notes", notes]),
       h("p", {class:"hint", style:"margin:0", text: isDirect ? "The amount paid comes from the Payments tab. Change it there if it is wrong." : "Amounts come from Airbnb and can't be edited here."}),
@@ -921,7 +935,9 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
       var flatEl = sheet.querySelector('input[name="e-flat"]:checked');
       var d = {flat:flatEl ? flatEl.value : b.flat, guest:f["e-guest"].value.trim(), phone:f["e-phone"].value.trim(),
                ci:f["e-ci"].value, co:f["e-co"].value, guests:f["e-guests"].value ? Number(f["e-guests"].value) : "",
-               status:status.value, notes:notes.value.trim(), gst: isDirect ? (Number(f["e-gst"].value) || 0) : b.gst};
+               status:status.value, notes:notes.value.trim(), gst: isDirect ? (Number(f["e-gst"].value) || 0) : b.gst,
+               kept:(hasOrig && status.value === "Cancelled") ? f["e-kept"].value.trim() : null};
+      if (d.kept !== null && (d.kept === "" || isNaN(Number(d.kept)) || Number(d.kept) < 0)) return say("bad", "Enter the amount you kept from this cancellation. Type 0 if the guest was refunded in full.");
       if (!d.guest) return say("bad", "Add the guest's name.");
       if ((d.ci && !d.co) || (!d.ci && d.co)) return say("bad", "Add both check-in and check-out, or leave both empty.");
       if (d.ci && d.co && isoToDays(d.co) <= isoToDays(d.ci)) return say("bad", "Check-out must be after check-in.");
@@ -950,6 +966,15 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
       if (isDirect && d.gst !== cur.gst) writes = writes.concat(runs("Bookings", BKMAP, r, {gst:d.gst}));
       // status, Airbnb code (unchanged), notes
       writes = writes.concat(runs("Bookings", BKMAP, r, {status:d.status, code:safeText(cur.code), notes:safeText(d.notes)}));
+      // Cancelled: Earnings becomes what was kept, Original earnings keeps what the stay would have paid.
+      // Un-cancelled: Earnings goes back to its formula and Original earnings is cleared.
+      if (BKMAP.orig !== undefined && d.status === "Cancelled"){
+        var kept = Number(d.kept), origVal = cur.orig !== null ? cur.orig : (cur.status !== "Cancelled" ? cur.earn : cur.price - cur.fee);
+        if (kept > origVal + 1){ var ek = new Error("kept"); ek.userText = "The amount kept (₹" + inr.format(Math.round(kept)) + ") can't be more than the original earnings (₹" + inr.format(Math.round(origVal)) + ")."; throw ek; }
+        writes = writes.concat(runs("Bookings", BKMAP, r, {earn:kept, orig:origVal}));
+      } else if (BKMAP.orig !== undefined && cur.status === "Cancelled"){
+        writes = writes.concat(runs("Bookings", BKMAP, r, {earn:earnF(r), orig:""}));
+      }
       var chain = writes.reduce(function(p, w){ return p.then(function(){ return call("update_formulas", {spreadsheetId:SHEET, range:w[0], formulas:[w[1]]}); }); }, Promise.resolve());
 
       // Keep newest-first order when check-in changes: move the row, then rewrite its formulas for the new row number.
@@ -960,8 +985,8 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
           var newRow = (dest > r - 1 ? dest - 1 : dest) + 1;
           return call("update_spreadsheet", {spreadsheetId:SHEET, requests:[{moveDimension:{source:{sheetId:window.BD_BOOKINGS_GID, dimension:"ROWS", startIndex:r-1, endIndex:r}, destinationIndex:dest}}]})
             .then(function(){
-              // Rewrite the row's formulas for its new row number. A cancelled row keeps its Earnings as entered (what was kept).
-              var n = newRow, keepEarn = d.status === "Cancelled" || cur.status === "Cancelled", f = {nights:nightsF(n)};
+              // Rewrite the row's formulas for its new row number. A row that is still Cancelled keeps its Earnings as entered (what was kept).
+              var n = newRow, keepEarn = d.status === "Cancelled", f = {nights:nightsF(n)};
               if (isDirect){ f.total = paidF(n); f.gst = d.gst; f.price = "=" + bL("total") + n + "-" + bL("gst") + n; f.fee = 0; }
               else f.total = "=" + bL("price") + n + "+" + bL("gst") + n;
               if (!keepEarn) f.earn = earnF(n);

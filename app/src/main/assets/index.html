@@ -420,7 +420,7 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
     if (c === "view_only") return "You have view-only access to this sheet, so changes can't be saved. Ask the sheet owner for Editor access.";
     if (c === "no_access") return "Your Google account can't open this sheet. Ask the owner to share it with you.";
     if (c === "sheet_not_found") return "Sheet not found. Pick it again in Settings → Change.";
-    if (c === "signin") return e.message;
+    if (c === "signin" || c === "headers") return e.message;
     if (c === "offline") return "No internet connection. Check your connection and pull to reload.";
     if (c === "server_not_connected") return "Google Sheets is not connected. Add it in claude.ai Settings → Connectors, then reload this page.";
     if (c === "needs_reauth") return "Google Sheets needs reconnecting. Reconnect it in claude.ai Settings → Connectors, then reload.";
@@ -434,26 +434,85 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
   function call(tool, input){ return mcp.callTool(SERVER, tool, input, {cache:false}).then(function(r){ return r.payload; }); }
 
   // ---------- sheet ----------
-  // Bookings columns: A ID, B Source, C Flat, D Guest, E Phone, F Guests, G Check-in, H Check-out, I Nights,
-  // J Total incl. GST, K GST, L Price excl. GST, M Airbnb fee, N Earnings excl. GST, O TDS, P Adjustments, Q Status, R Airbnb code, S Notes
+  // Columns are found by their header name in row 1, never by position, so columns can be added, moved or
+  // reordered in the sheet. Names ignore case, spaces, punctuation and the (₹) sign.
+  // Bookings: Booking ID, Source, Flat, Guest, Phone, Guests, Check-in, Check-out, Nights, Total incl. GST,
+  // GST, Price excl. GST, Airbnb fee, Earnings excl. GST, TDS withheld, Adjustments, Status, Airbnb code,
+  // Notes, Airbnb thread, Original earnings (optional: what a cancelled booking would have earned).
+  var BK_DEF = {id:"Booking ID", src:"Source", flat:"Flat", guest:"Guest", phone:"Phone", guests:"Guests", ci:"Check-in", co:"Check-out",
+    nights:"Nights", total:"Total incl. GST", gst:"GST", price:"Price excl. GST", fee:"Airbnb fee", earn:"Earnings excl. GST",
+    tds:"TDS withheld", adj:"Adjustments", status:"Status", code:"Airbnb code", notes:"Notes", thread:"Airbnb thread", orig:"Original earnings"};
+  var BK_OPTIONAL = {thread:1, orig:1};
+  var PY_DEF = {pid:"Payment ID", date:"Date", payer:"Payer", amount:"Amount", mode:"Mode", upinote:"UPI note", flat:"Flat",
+    ci:"Check-in", co:"Check-out", booking:"Booking ID"};
+  var PY_OPTIONAL = {};
+  var BKMAP = {}, PYMAP = {};
+  function normHead(x){ return String(x || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
+  function headerMap(headerRow, def, optional, tab){
+    var found = {}, map = {}, missing = [];
+    (headerRow || []).forEach(function(hd, i){ var k = normHead(hd); if (k && found[k] === undefined) found[k] = i; });
+    Object.keys(def).forEach(function(key){
+      var i = found[normHead(def[key])];
+      if (i === undefined){ if (!optional[key]) missing.push(def[key]); }
+      else map[key] = i;
+    });
+    if (missing.length){
+      var e = new Error("The " + tab + " tab is missing the column heading " + missing.map(function(m){ return "“" + m + "”"; }).join(", ") + ". Check row 1 of that tab.");
+      e.code = "headers"; throw e;
+    }
+    return map;
+  }
+  function cl(i){ var t = ""; i++; while (i > 0){ var m = (i - 1) % 26; t = String.fromCharCode(65 + m) + t; i = Math.floor((i - 1) / 26); } return t; }
+  function bL(k){ return cl(BKMAP[k]); }   // column letter of a Bookings column
+  function pL(k){ return cl(PYMAP[k]); }   // column letter of a Payments column
+  // Writes grouped into runs of neighbouring columns: [[range, values], ...]
+  function runs(tab, map, row, obj){
+    var items = Object.keys(obj).filter(function(k){ return map[k] !== undefined; }).map(function(k){ return {i:map[k], v:obj[k]}; })
+      .sort(function(a, b){ return a.i - b.i; });
+    var out = [], cur = null;
+    items.forEach(function(it){
+      if (cur && it.i === cur.end + 1){ cur.vals.push(it.v); cur.end = it.i; }
+      else { cur = {start:it.i, end:it.i, vals:[it.v]}; out.push(cur); }
+    });
+    return out.map(function(c){ return [tab + "!" + cl(c.start) + row + ":" + cl(c.end) + row, c.vals]; });
+  }
+  // One whole new row, columns placed by name. Returns {range, row}.
+  function wholeRow(tab, map, row, obj){
+    var max = Math.max.apply(null, Object.keys(map).map(function(k){ return map[k]; })), a = [];
+    for (var i = 0; i <= max; i++) a.push("");
+    Object.keys(obj).forEach(function(k){ if (map[k] !== undefined) a[map[k]] = obj[k]; });
+    return {range:tab + "!A" + row + ":" + cl(max) + row, row:a};
+  }
+  function nightsF(n){ return '=IF(AND(' + bL("ci") + n + '<>"",' + bL("co") + n + '<>""),' + bL("co") + n + '-' + bL("ci") + n + ',"")'; }
+  function paidF(n){ var a = pL("amount"), b = pL("booking"); return "=SUMIFS(Payments!$" + a + ":$" + a + ",Payments!$" + b + ":$" + b + "," + bL("id") + n + ")"; }
+  function earnF(n){ return "=" + bL("price") + n + "-" + bL("fee") + n + "+" + bL("adj") + n; }
+
   function readSheet(){
     return Promise.all([
-      call("get_values", {spreadsheetId:SHEET, range:"Bookings!A:T"}),
-      call("get_values", {spreadsheetId:SHEET, range:"Payments!A:J"})
+      call("get_values", {spreadsheetId:SHEET, range:"Bookings!A:Z"}),
+      call("get_values", {spreadsheetId:SHEET, range:"Payments!A:Z"})
     ]).then(function(res){
       var b = (res[0] && res[0].values) || [], p = (res[1] && res[1].values) || [];
+      var bm = headerMap(b[0], BK_DEF, BK_OPTIONAL, "Bookings"), pm = headerMap(p[0], PY_DEF, PY_OPTIONAL, "Payments");
+      BKMAP = bm; PYMAP = pm;
+      var g = function(r, k){ return bm[k] === undefined ? undefined : r[bm[k]]; };
+      var gp = function(r, k){ return pm[k] === undefined ? undefined : r[pm[k]]; };
       var maxD = 0, maxP = 0, bookings = [];
       b.forEach(function(r, i){
-        if (i === 0 || !r[0]) return;
-        var m = /^D(\d+)$/.exec(r[0]); if (m) maxD = Math.max(maxD, Number(m[1]));
-        var ci = sheetDateToISO(r[6]), co = sheetDateToISO(r[7]);
-        bookings.push({row:i+1, id:r[0], src:r[1]||"", flat:r[2]||"", guest:r[3]||"", phone:(r[4]||"").trim(), guests:r[5]||"",
+        var id = g(r, "id");
+        if (i === 0 || !id) return;
+        var m = /^D(\d+)$/.exec(id); if (m) maxD = Math.max(maxD, Number(m[1]));
+        var ci = sheetDateToISO(g(r, "ci")), co = sheetDateToISO(g(r, "co"));
+        var earnRaw = g(r, "earn"), origRaw = g(r, "orig");
+        bookings.push({row:i+1, id:id, src:g(r, "src")||"", flat:g(r, "flat")||"", guest:g(r, "guest")||"", phone:(g(r, "phone")||"").trim(), guests:g(r, "guests")||"",
           ci:ci, co:co, nights:(ci && co) ? isoToDays(co)-isoToDays(ci) : 0,
-          total:num(r[9]), gst:num(r[10]), price:num(r[11]), fee:num(r[12]), earn:num(r[13]), tds:num(r[14]), adj:num(r[15]),
-          status:r[16]||"", code:r[17]||"", notes:r[18]||"", thread:(r[19]||"").replace(/\D/g, "")});
+          total:num(g(r, "total")), gst:num(g(r, "gst")), price:num(g(r, "price")), fee:num(g(r, "fee")), earn:num(earnRaw), tds:num(g(r, "tds")), adj:num(g(r, "adj")),
+          earnBlank:(earnRaw === undefined || String(earnRaw).trim() === ""),
+          orig:(origRaw === undefined || String(origRaw).trim() === "") ? null : num(origRaw),
+          status:g(r, "status")||"", code:g(r, "code")||"", notes:g(r, "notes")||"", thread:(g(r, "thread")||"").replace(/\D/g, "")});
       });
       var payRows = [];
-      p.forEach(function(r, i){ var m = /^p(\d+)$/.exec(r[0]||""); if (m) maxP = Math.max(maxP, Number(m[1])); if (i > 0) payRows.push({row:i+1, id:r[9]||""}); });
+      p.forEach(function(r, i){ var m = /^p(\d+)$/.exec(gp(r, "pid")||""); if (m) maxP = Math.max(maxP, Number(m[1])); if (i > 0) payRows.push({row:i+1, id:gp(r, "booking")||""}); });
       return {bookings:bookings, lastRow:b.length, nextPayRow:p.length+1, payRows:payRows,
         nextId:"D"+String(maxD+1).padStart(3,"0"), nextPay:"p"+String(maxP+1).padStart(2,"0"), at:new Date()};
     });
@@ -484,9 +543,15 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
     return {k:"", t:"Completed"};
   }
 
+  // Money lost on a cancelled booking: what it would have earned minus what was kept. 0 if the original is not recorded.
+  function lostOn(b){
+    if (b.status !== "Cancelled" || b.orig === null) return 0;
+    return Math.max(0, b.orig - (b.earnBlank ? 0 : b.earn));
+  }
+
   function monthStats(y, m, flat){
     var start = ymDays(y, m), end = m === 12 ? ymDays(y+1, 1) : ymDays(y, m+1), days = end - start;
-    var st = {days:days, earn:0, price:0, fee:0, gst:0, nights:0, bookings:0, direct:0, cancelled:0,
+    var st = {days:days, earn:0, price:0, fee:0, gst:0, nights:0, bookings:0, direct:0, cancelled:0, lost:0, lostN:0, unentered:0,
               by:{Hivado:{earn:0, nights:0}, Mogro:{earn:0, nights:0}}};
     var occupied = {};
     S.bookings.forEach(function(b){
@@ -494,7 +559,15 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
       if (!b.ci || !b.co || b.nights <= 0) return;
       var c1 = isoToDays(b.ci), c2 = isoToDays(b.co);
       if (b.status === "Cancelled"){
-        if (c1 >= start && c1 < end){ st.cancelled++; st.earn += b.earn; if (st.by[b.flat]) st.by[b.flat].earn += b.earn; }
+        // A cancelled row counts only what was actually kept (the Earnings column). A blank Earnings counts as 0.
+        // Lost money = Original earnings minus what was kept, shown on its own and never added to earnings.
+        if (c1 >= start && c1 < end){
+          st.cancelled++;
+          var kept = b.earnBlank ? 0 : b.earn;
+          st.earn += kept; if (st.by[b.flat]) st.by[b.flat].earn += kept;
+          if (b.earnBlank) st.unentered++;
+          var lost = lostOn(b); if (lost > 0){ st.lost += lost; st.lostN++; }
+        }
         return;
       }
       var a = Math.max(c1, start), z = Math.min(c2, end), ov = z - a;
@@ -519,7 +592,9 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
     var today = todayISO(), sg = stage(b, today);
     var flatCls = b.flat === "Mogro" ? "mog" : b.flat === "Hivado" ? "" : "none";
     var line1 = [b.flat || "Flat not known", range(b)].join(" · ");
-    var line2 = [b.nights ? plural(b.nights, "night") : null, b.guests ? plural(Number(b.guests), "guest") : null, b.src, b.id].filter(Boolean).join(" · ");
+    var lostAmt = lostOn(b);
+    var line2 = [b.nights ? plural(b.nights, "night") : null, b.guests ? plural(Number(b.guests), "guest") : null, b.src, b.id,
+      b.status === "Cancelled" ? (b.earnBlank ? "Cancelled, amount not entered" : (lostAmt > 0 ? "Lost " + rs(lostAmt) : null)) : null].filter(Boolean).join(" · ");
     var phone = b.phone ? h("span", {text:b.phone}) : h("span", {class:"addphone", text:"Add phone"});
     var acts = [], wa = waNumber(b.phone), who = b.guest || b.id;
     if (wa){
@@ -620,6 +695,11 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
     var box = clear($("alerts")), today = isoToDays(todayISO());
     var noPhone = S.bookings.filter(function(b){ return b.status !== "Cancelled" && b.status !== "Extra payment" && b.co && isoToDays(b.co) > today && !b.phone; });
     var missing = S.bookings.filter(function(b){ return b.status !== "Cancelled" && b.status !== "Extra payment" && (!b.flat || !b.ci || !b.co); });
+    var noAmount = S.bookings.filter(function(b){ return b.status === "Cancelled" && b.earnBlank; });
+    if (noAmount.length) box.appendChild(h("div", {class:"alert"}, [
+      h("span", {class:"ic", "aria-hidden":"true", text:"!"}),
+      h("span", {class:"tx", text:plural(noAmount.length, "cancelled booking") + " " + (noAmount.length === 1 ? "has" : "have") + " no amount entered, counted as ₹0 until you fill Earnings."}),
+      h("button", {type:"button", text:"Open", onclick:function(){ view.seg = "cancelled"; view.nophone = false; go("bookings"); }})]));
     if (noPhone.length) box.appendChild(h("div", {class:"alert"}, [
       h("span", {class:"ic", "aria-hidden":"true", text:"!"}),
       h("span", {class:"tx", text:plural(noPhone.length, "upcoming stay") + " " + (noPhone.length === 1 ? "has" : "have") + " no phone number."}),
@@ -659,6 +739,7 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
       ["Nights booked", String(st.nights), "of " + st.days * (view.dflat === "All" ? 2 : 1) + " available", ""],
       ["Avg nightly rate", rs(st.adr), "Excl. GST, before fees · " + dAdr.t, dAdr.c],
       ["Check-ins", String(st.bookings), st.cancelled ? plural(st.cancelled, "cancellation") : "No cancellations", ""],
+      ["Lost to cancellations", rs(st.lost), st.lostN ? "From " + plural(st.lostN, "cancelled booking") + ", not in earnings" : (st.unentered ? plural(st.unentered, "cancellation") + " with no amount entered" : "None this month"), st.lost ? "down" : ""],
       ["Direct share", st.bookings ? Math.round(st.direct / st.bookings * 100) + "%" : "–", st.direct + " direct of " + st.bookings, ""]
     ];
     cards.forEach(function(c){ k.appendChild(h("div", {class:"kpi"}, [h("div", {class:"k", text:c[0]}), h("div", {class:"v", text:c[1]}), h("div", {class:"d " + c[3], text:c[2]})])); });
@@ -864,11 +945,11 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
       if (!cur){ var e = new Error("gone"); e.userText = "Booking " + orig.id + " is no longer in the sheet. Reload and check."; throw e; }
       var r = cur.row, isDirect = cur.src === "Direct";
       var writes = [];
-      // C:H  flat, guest, phone, guests, check-in, check-out
-      writes.push(["Bookings!C" + r + ":H" + r, [d.flat, safeText(d.guest), d.phone ? "'" + d.phone : "", d.guests, d.ci ? dateFormula(d.ci) : "", d.co ? dateFormula(d.co) : ""]]);
-      if (isDirect && d.gst !== cur.gst) writes.push(["Bookings!K" + r, [d.gst]]);
-      // Q:S  status, Airbnb code (unchanged), notes
-      writes.push(["Bookings!Q" + r + ":S" + r, [d.status, safeText(cur.code), safeText(d.notes)]]);
+      // flat, guest, phone, guests, check-in, check-out
+      writes = writes.concat(runs("Bookings", BKMAP, r, {flat:d.flat, guest:safeText(d.guest), phone:d.phone ? "'" + d.phone : "", guests:d.guests, ci:d.ci ? dateFormula(d.ci) : "", co:d.co ? dateFormula(d.co) : ""}));
+      if (isDirect && d.gst !== cur.gst) writes = writes.concat(runs("Bookings", BKMAP, r, {gst:d.gst}));
+      // status, Airbnb code (unchanged), notes
+      writes = writes.concat(runs("Bookings", BKMAP, r, {status:d.status, code:safeText(cur.code), notes:safeText(d.notes)}));
       var chain = writes.reduce(function(p, w){ return p.then(function(){ return call("update_formulas", {spreadsheetId:SHEET, range:w[0], formulas:[w[1]]}); }); }, Promise.resolve());
 
       // Keep newest-first order when check-in changes: move the row, then rewrite its formulas for the new row number.
@@ -879,20 +960,24 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
           var newRow = (dest > r - 1 ? dest - 1 : dest) + 1;
           return call("update_spreadsheet", {spreadsheetId:SHEET, requests:[{moveDimension:{source:{sheetId:window.BD_BOOKINGS_GID, dimension:"ROWS", startIndex:r-1, endIndex:r}, destinationIndex:dest}}]})
             .then(function(){
-              var n = newRow, nightsF = '=IF(AND(G'+n+'<>"",H'+n+'<>""),H'+n+'-G'+n+',"")';
-              if (isDirect) return call("update_formulas", {spreadsheetId:SHEET, range:"Bookings!I"+n+":N"+n,
-                formulas:[[nightsF, "=SUMIFS(Payments!$D:$D,Payments!$J:$J,A"+n+")", d.gst, "=J"+n+"-K"+n, 0, "=L"+n+"-M"+n+"+P"+n]]});
-              return call("update_formulas", {spreadsheetId:SHEET, range:"Bookings!I"+n+":J"+n, formulas:[[nightsF, "=L"+n+"+K"+n]]})
-                .then(function(){ return call("update_formulas", {spreadsheetId:SHEET, range:"Bookings!N"+n, formulas:[["=L"+n+"-M"+n+"+P"+n]]}); });
+              // Rewrite the row's formulas for its new row number. A cancelled row keeps its Earnings as entered (what was kept).
+              var n = newRow, keepEarn = d.status === "Cancelled" || cur.status === "Cancelled", f = {nights:nightsF(n)};
+              if (isDirect){ f.total = paidF(n); f.gst = d.gst; f.price = "=" + bL("total") + n + "-" + bL("gst") + n; f.fee = 0; }
+              else f.total = "=" + bL("price") + n + "+" + bL("gst") + n;
+              if (!keepEarn) f.earn = earnF(n);
+              return runs("Bookings", BKMAP, n, f).reduce(function(p, w){
+                return p.then(function(){ return call("update_formulas", {spreadsheetId:SHEET, range:w[0], formulas:[w[1]]}); });
+              }, Promise.resolve());
             });
         });
       }
-      // Direct bookings: keep the Payments copy of flat and dates in step (columns G, H, I).
+      // Direct bookings: keep the Payments copy of flat and dates in step.
       if (isDirect && (d.flat !== cur.flat || d.ci !== cur.ci || d.co !== cur.co)){
         chain = chain.then(function(){
           return s.payRows.filter(function(p){ return p.id === cur.id; }).reduce(function(p, pr){
-            return p.then(function(){ return call("update_formulas", {spreadsheetId:SHEET, range:"Payments!G"+pr.row+":I"+pr.row,
-              formulas:[[d.flat, d.ci ? dateFormula(d.ci) : "", d.co ? dateFormula(d.co) : ""]]}); });
+            return runs("Payments", PYMAP, pr.row, {flat:d.flat, ci:d.ci ? dateFormula(d.ci) : "", co:d.co ? dateFormula(d.co) : ""}).reduce(function(q, w){
+              return q.then(function(){ return call("update_formulas", {spreadsheetId:SHEET, range:w[0], formulas:[w[1]]}); });
+            }, p);
           }, Promise.resolve());
         });
       }
@@ -932,8 +1017,8 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
     if (!d.paidon) return ["paidon","Add the payment date."];
     return null;
   }
-  function payRow(d, id, pid){ return [pid, dateFormula(d.paidon), safeText(d.guest), d.amount, d.mode, safeText(d.upinote), d.flat, dateFormula(d.ci), dateFormula(d.co), id]; }
-  function writePayment(job){ return call("update_formulas", {spreadsheetId:SHEET, range:"Payments!A"+job.payRow+":J"+job.payRow, formulas:[payRow(job.d, job.id, job.pid)]}); }
+  function payObj(d, id, pid){ return {pid:pid, date:dateFormula(d.paidon), payer:safeText(d.guest), amount:d.amount, mode:d.mode, upinote:safeText(d.upinote), flat:d.flat, ci:dateFormula(d.ci), co:dateFormula(d.co), booking:id}; }
+  function writePayment(job){ var w = wholeRow("Payments", PYMAP, job.payRow, payObj(job.d, job.id, job.pid)); return call("update_formulas", {spreadsheetId:SHEET, range:w.range, formulas:[w.row]}); }
 
   function finish(job){
     pending = null; $("retrypay").hidden = true;
@@ -961,15 +1046,15 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
       $("save").textContent = "Saving…";
       var r = targetRow(s, d.ci, null), id = s.nextId;
       var status = isoToDays(d.co) <= isoToDays(todayISO()) ? "Completed" : "Confirmed";
-      var booking = [id, "Direct", d.flat, safeText(d.guest), d.phone ? "'" + d.phone : "", d.guests, dateFormula(d.ci), dateFormula(d.co),
-        '=IF(AND(G'+r+'<>"",H'+r+'<>""),H'+r+'-G'+r+',"")', "=SUMIFS(Payments!$D:$D,Payments!$J:$J,A"+r+")", d.gst, "=J"+r+"-K"+r, 0, "=L"+r+"-M"+r+"+P"+r, 0, 0,
-        status, "", safeText(d.notes)];
+      var booking = wholeRow("Bookings", BKMAP, r, {id:id, src:"Direct", flat:d.flat, guest:safeText(d.guest), phone:d.phone ? "'" + d.phone : "", guests:d.guests,
+        ci:dateFormula(d.ci), co:dateFormula(d.co), nights:nightsF(r), total:paidF(r), gst:d.gst, price:"=" + bL("total") + r + "-" + bL("gst") + r, fee:0,
+        earn:earnF(r), tds:0, adj:0, status:status, code:"", notes:safeText(d.notes)});
       var job = {d:d, id:id, pid:s.nextPay, payRow:s.nextPayRow};
       var makeRoom = r <= s.lastRow
         ? call("insert_dimension", {spreadsheetId:SHEET, sheetId:window.BD_BOOKINGS_GID, dimension:"ROWS", startIndex:r-1, endIndex:r, inheritFromBefore:r > 2})
         : Promise.resolve();
       return makeRoom
-        .then(function(){ return call("update_formulas", {spreadsheetId:SHEET, range:"Bookings!A"+r+":S"+r, formulas:[booking]}); })
+        .then(function(){ return call("update_formulas", {spreadsheetId:SHEET, range:booking.range, formulas:[booking.row]}); })
         .then(function(){ pending = job; return writePayment(job); })
         .then(function(){ finish(job); });
     }).catch(function(e){

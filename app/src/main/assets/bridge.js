@@ -41,7 +41,11 @@
 
   // ---------- HTTP ----------
   function http(method, url, body, write, retried) {
-    return getToken(!!retried).then(function (t) {
+    return getToken(!!retried).catch(function (e) {
+      // No signal: the token can't be refreshed. That is "offline", not a sign-in problem.
+      if (navigator.onLine === false) { var o = new Error("offline"); o.code = "offline"; throw o; }
+      throw e;
+    }).then(function (t) {
       return fetch(url, {
         method: method,
         headers: { "Authorization": "Bearer " + t, "Content-Type": "application/json" },
@@ -65,7 +69,9 @@
 
   var tools = {
     get_values: function (i) {
-      return api("GET", rng(i.range), null, false).then(function (j) { return { values: j.values || [] }; });
+      // Another sheet (such as the costs book) can be read by giving its id; the bookings sheet is the default.
+      var url = SHEETS + (i.spreadsheetId || window.BD_SHEET) + rng(i.range);
+      return http("GET", url, null, false).then(function (j) { return { values: j.values || [] }; });
     },
     update_formulas: function (i) {
       return api("PUT", rng(i.range) + "?valueInputOption=USER_ENTERED",
@@ -106,7 +112,17 @@
       }
       window.BD_BOOKINGS_GID = tabs.Bookings;
       window.BD_ACCESS = r[1] === false ? "viewer" : "editor";
+      try { localStorage.setItem("bd_meta_" + id, JSON.stringify({ name: window.BD_SHEET_NAME, gid: tabs.Bookings, access: window.BD_ACCESS })); } catch (e) {}
     });
+  }
+  // Offline start: use what was learned the last time this sheet opened. Returns false if nothing was kept.
+  function restoreMeta(id) {
+    try {
+      var m = JSON.parse(localStorage.getItem("bd_meta_" + id) || "null");
+      if (!m) return false;
+      window.BD_SHEET = id; window.BD_SHEET_NAME = m.name || "Saved sheet"; window.BD_BOOKINGS_GID = m.gid; window.BD_ACCESS = m.access === "viewer" ? "viewer" : "editor";
+      return true;
+    } catch (e) { return false; }
   }
 
   function friendly(e) {
@@ -175,14 +191,14 @@
   }
 
   // Screen 2: choose a sheet from the user's Drive.
-  function picker(errMsg, canCancel) {
+  function picker(errMsg, canCancel, opts) {
     return new Promise(function (resolve) {
       var email = N.getAccount();
       var box = panel(
         '<div style="display:grid;gap:16px">' +
           (canCancel ? '<div><button class="lnk" id="bdcancel" type="button">‹ Back</button></div>' : '') +
-          '<div style="display:grid;gap:6px"><h1>Choose your sheet</h1>' +
-          '<p class="mut">Signed in as <b style="color:#222">' + esc(email) + '</b> · <button class="lnk" id="bdswitch" type="button">Switch</button></p></div>' +
+          '<div style="display:grid;gap:6px"><h1>' + (opts ? 'Choose your costs sheet' : 'Choose your sheet') + '</h1>' +
+          '<p class="mut">Signed in as <b style="color:#222">' + esc(email) + '</b>' + (opts ? '' : ' · <button class="lnk" id="bdswitch" type="button">Switch</button>') + '</p></div>' +
           '<input class="srch" id="bdq" type="search" placeholder="Search your Google Sheets" autocomplete="off" aria-label="Search your Google Sheets">' +
           '<p class="err" role="alert" id="bderr"></p>' +
           '<ul id="bdlist" aria-label="Your Google Sheets"></ul>' +
@@ -196,9 +212,11 @@
       if (errMsg) showErr(errMsg, /tabs/.test(errMsg));
       if (canCancel) box.querySelector("#bdcancel").addEventListener("click", function () {
         if (busy) return;
+        if (opts) { closePanel(); resolve(null); return; }
         history.replaceState(null, "", location.pathname + "#dashboard"); location.reload();
       });
-      box.querySelector("#bdswitch").addEventListener("click", function () {
+      var sw = box.querySelector("#bdswitch");
+      if (sw) sw.addEventListener("click", function () {
         if (busy) return;
         signIn().then(function () { location.reload(); }).catch(function (e) { showErr(friendly(e)); });
       });
@@ -217,6 +235,7 @@
         var b = li.querySelector("button"), st = li.querySelector(".st");
         b.addEventListener("click", function () {
           if (busy) return;
+          if (opts) { closePanel(); resolve({ id: f.id, name: f.name }); return; }
           busy = true; err.textContent = ""; st.textContent = "Checking…";
           openSheet(f.id).then(function () {
             N.setSheetId(f.id); resolve();
@@ -276,6 +295,7 @@
                access: window.BD_ACCESS, version: N ? N.version() : "" };
     },
     loaded: function () { closePanel(); },
+    pickCostSheet: function () { return picker("", true, { costs: true }); },
     changeSheet: function () { location.replace(location.pathname + "#pick"); location.reload(); },
     switchAccount: function () { return signIn().then(function () { location.replace(location.pathname + "#dashboard"); location.reload(); }); },
     signOut: function () { if (N) N.signOut(); location.replace(location.pathname + "#dashboard"); location.reload(); }
@@ -288,6 +308,7 @@
       if (window.BD_SHEET && !wantPick) {
         loading();
         return openSheet(window.BD_SHEET).catch(function (e) {
+          if (e.code === "offline" && restoreMeta(window.BD_SHEET)) return;
           if (e.code === "signin") return welcome(friendly(e)).then(start);
           return picker(friendly(e), false);
         });

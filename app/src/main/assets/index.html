@@ -2,7 +2,7 @@
 <script src="bridge.js"></script>
 <title>Booking Desk</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
 <style>
 /* Light-only host-app look: white canvas, #222 type, #717171 secondary, #DDDDDD hairlines,
    12px radii, pink accent and gradient primary button, outlined inputs with inset labels,
@@ -216,6 +216,33 @@ nav.tabs .in{max-width:520px;margin:0 auto;display:grid;grid-template-columns:re
 nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
 .foot a{color:var(--fg);font-weight:600}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Deorhi look (Settings > Look). Same layout, Deorhi Design Studio colours and type. */
+html.deorhi{--bg:#FBF9F5;--surface:#FBF9F5;--soft:#F3F5F2;--line:#E4E2DC;--line2:#E4E2DC;--field:#5C665F;--fg:#161D18;--muted:#5C665F;
+  --accent:#1F2923;--accent-dark:#77330D;--accent-soft:#EAEFEA;--grad:#1F2923;--hiv:#C26D43;--mog:#1F2923;--f:"Plus Jakarta Sans",Arial,sans-serif}
+html.deorhi,html.deorhi body,html.deorhi nav.tabs,html.deorhi .sheet,html.deorhi .tip{background:#FBF9F5}
+html.deorhi .bk .av{background:#1F2923}
+/* Needs you, calendar, weekdays, past stays */
+.alert.multi{align-items:flex-start}
+.alert .tx .t2{display:block;color:var(--muted);font-size:.875rem;margin-top:4px}
+.alert .btns{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px}
+.alert .btns a{font-weight:700;font-size:.9rem;color:var(--fg)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.cal .wd{font-size:.72rem;color:var(--muted);text-align:center;font-weight:600}
+.cal button{all:unset;box-sizing:border-box;border-radius:8px;background:var(--soft);padding:5px 4px;display:grid;gap:3px;min-width:0;cursor:pointer;min-height:44px}
+.cal button:focus-visible{outline:2px solid var(--fg);outline-offset:1px}
+.cal button.past{opacity:.4}.cal button.today{box-shadow:inset 0 0 0 2px var(--fg)}
+.cal .dn{font-size:.72rem;font-weight:600;white-space:nowrap}
+.cal .nb{display:block;height:7px;border-radius:2px;border:1px solid var(--line2);box-sizing:border-box}
+.cal .nb.on{border:0}.cal .nb.gap{border:0;background:var(--warn)}
+.wkbars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end}
+.wkbars div{display:grid;gap:4px;justify-items:center;min-width:0}
+.wkbars .col{height:120px;width:100%;display:flex;align-items:flex-end}
+.wkbars .col span{display:block;width:100%;border-radius:4px 4px 0 0}
+.wkbars b{font-size:.75rem}.wkbars small{font-size:.72rem;color:var(--muted)}
+.past-stays{border:1px solid var(--fg);box-shadow:inset 0 0 0 1px var(--fg);border-radius:12px;padding:16px;display:grid;gap:10px}
+.kpi.wide{grid-column:1/-1}
+.flatcard hr{border:0;border-top:1px solid var(--line);width:100%}
+.cal .day{font:inherit}
 </style>
 
 <div class="app">
@@ -242,7 +269,26 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
       <div class="stack" id="todaylist" style="margin-top:10px"></div>
     </div>
 
-    <div class="alerts" id="alerts"></div>
+    <p class="note warn" id="offnote" hidden></p>
+
+    <div style="display:grid;gap:14px" id="needsbox">
+      <div class="top" style="align-items:center"><h2>Needs you</h2><span class="hint" id="needscount"></span></div>
+      <div class="chips" role="group" aria-label="Filter what needs you" id="needchips"></div>
+      <div class="alerts" id="alerts"></div>
+    </div>
+
+    <div class="card" style="display:grid;gap:12px" id="calcard">
+      <h2>Next 60 days</h2>
+      <div class="legend" id="callegend"></div>
+      <div class="cal" id="cal"></div>
+      <p class="hint" style="margin:0">Each day shows one bar per flat. Tap a booked day to open the booking.</p>
+    </div>
+
+    <div style="display:grid;gap:14px">
+      <h2>Pace</h2>
+      <div class="kpis" id="pace"></div>
+      <div class="alerts" id="calalerts"></div>
+    </div>
 
     <div style="display:grid;gap:14px">
       <div class="top" style="align-items:center;flex-wrap:wrap">
@@ -266,6 +312,16 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
       <p class="sub" style="margin:0">Excl. GST, after Airbnb fees. Split across the nights of each stay.</p>
       <div class="chart" id="chart"></div>
       <details class="tbl"><summary>Show as table</summary><div class="tablewrap" id="charttable"></div></details>
+    </div>
+
+    <div class="card" style="display:grid;gap:14px" id="wkcard">
+      <h2>By day of week</h2>
+      <p class="sub" style="margin:0">Last 12 months. Share of nights booked, and earnings per booked night.</p>
+      <div class="chips" role="group" aria-label="Flat" id="wkchips"></div>
+      <div class="wkbars" id="wkbars" role="img"></div>
+      <div class="tablewrap" id="wktable"></div>
+      <p class="hint" style="margin:0">A stay’s earnings are spread evenly over its nights, so weekend rates look a little flatter than they are.</p>
+      <div class="alerts" id="wkalerts"></div>
     </div>
 
     <p class="foot" id="bdfoot"><a id="bdsheetlink" href="#" target="_blank" rel="noopener">Open bookings sheet</a></p>
@@ -296,10 +352,7 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
     <form id="form" class="card" novalidate>
       <fieldset>
         <legend>Flat</legend>
-        <div class="seg">
-          <input type="radio" name="flat" id="flat-hivado" value="Hivado" checked><label for="flat-hivado">Hivado</label>
-          <input type="radio" name="flat" id="flat-mogro" value="Mogro"><label for="flat-mogro">Mogro</label>
-        </div>
+        <div class="seg" id="newflats"></div>
       </fieldset>
       <div class="row2">
         <label for="guest">Guest name<input id="guest" autocomplete="off" required placeholder="As on the payment"></label>
@@ -351,6 +404,29 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
       <div class="row"><div><span>Your access</span><b id="s-access"></b></div></div>
       <div class="row"><a id="s-open" href="#" target="_blank" rel="noopener" style="color:var(--fg);font-weight:700">Open in Google Sheets</a></div>
     </div>
+    <div class="set" aria-label="Flats">
+      <h3>Flats</h3>
+      <div id="s-flats"></div>
+      <div class="row"><span>Read from the Flat column of your sheet. A new flat in the sheet shows up here and in every filter.</span></div>
+    </div>
+    <div class="set" aria-label="Costs">
+      <h3>Costs</h3>
+      <div class="row"><div style="min-width:0"><span>Costs come from</span><b id="s-costs"></b></div><button type="button" class="btn ghost" id="s-costpick">Choose</button></div>
+      <div class="row" id="s-costclear-row" hidden><div><span>Stop reading costs</span></div><button type="button" class="btn ghost" id="s-costclear">Remove</button></div>
+      <div class="row"><span>A sheet with Transactions and Recurring tabs, like Death &amp; Taxes. Rows in the Deorhi book with Type Out count as costs.</span></div>
+    </div>
+    <div class="set" aria-label="Offline copy">
+      <h3>Offline copy</h3>
+      <div class="row"><div style="min-width:0"><span>Saved on this phone</span><b id="s-cache"></b></div></div>
+      <div class="row"><span>The app opens without internet and shows this copy. Saving waits until you are back online.</span></div>
+    </div>
+    <div class="set" aria-label="Look">
+      <h3>Look</h3>
+      <div class="row" style="display:block"><div class="seg">
+        <input type="radio" name="look" id="look-classic" value="classic"><label for="look-classic">Classic</label>
+        <input type="radio" name="look" id="look-deorhi" value="deorhi"><label for="look-deorhi">Deorhi</label>
+      </div></div>
+    </div>
     <p class="note bad" id="s-msg" hidden></p>
     <p class="foot" id="s-version"></p>
   </section>
@@ -369,12 +445,18 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
       var MONTHS = {Jan:1,Feb:2,Mar:3,Apr:4,May:5,Jun:6,Jul:7,Aug:8,Sep:9,Oct:10,Nov:11,Dec:12};
   var MNAME = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   var MFULL = ["January","February","March","April","May","June","July","August","September","October","November","December"];
-  var FLATS = ["Hivado","Mogro"];
+  // Flats come from the Flat column of the Bookings tab on every read (most bookings first).
+  var FLATS = [];
+  var FCOL = ["var(--hiv)","var(--mog)","#6b4eff","#b4690e","#0b6bcb","#8a5a44"];
+  function flatColor(f){ var i = FLATS.indexOf(f); return i < 0 ? "var(--faint)" : FCOL[i % FCOL.length]; }
+  function lsGet(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v){ try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  if (lsGet("bd_look") === "deorhi") document.documentElement.classList.add("deorhi");
   var mcp = null, busy = false, pending = null, overlapOk = false;
   var S = null; // last sheet read
   var now = new Date();
   var view = {month:{y:now.getFullYear(), m:now.getMonth()+1}, dflat:"All", today:"now",
-              seg:"upcoming", lflat:"All", nophone:false, q:""};
+              seg:"upcoming", lflat:"All", nophone:false, q:"", need:"all", wkflat:""};
   var $ = function(id){ return document.getElementById(id); };
   var inr = new Intl.NumberFormat("en-IN", {maximumFractionDigits:0});
 
@@ -392,7 +474,7 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
   var SVGNS = "http://www.w3.org/2000/svg";
   function s(tag, attrs){ var el = document.createElementNS(SVGNS, tag); Object.keys(attrs||{}).forEach(function(k){ el.setAttribute(k, attrs[k]); }); return el; }
   function clear(el){ el.textContent = ""; return el; }
-  function rs(n){ return "₹" + inr.format(Math.round(n || 0)); }
+  function rs(n){ n = Math.round(n || 0); return (n < 0 ? "−" : "") + "₹" + inr.format(Math.abs(n)); }
   function compact(n){ n = Math.round(n||0); if (Math.abs(n) >= 100000) return "₹" + String(Math.round(n/10000)/10) + "L"; if (Math.abs(n) >= 1000) return "₹" + Math.round(n/1000) + "k"; return "₹" + n; }
   function num(v){ if (v === undefined || v === null || v === "") return 0; var n = Number(String(v).replace(/[₹,\s]/g, "")); return isNaN(n) ? 0 : n; }
   function todayISO(){ var d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
@@ -441,8 +523,9 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
   // Notes, Airbnb thread, Original earnings (optional: what a cancelled booking would have earned).
   var BK_DEF = {id:"Booking ID", src:"Source", flat:"Flat", guest:"Guest", phone:"Phone", guests:"Guests", ci:"Check-in", co:"Check-out",
     nights:"Nights", total:"Total incl. GST", gst:"GST", price:"Price excl. GST", fee:"Airbnb fee", earn:"Earnings excl. GST",
-    tds:"TDS withheld", adj:"Adjustments", status:"Status", code:"Airbnb code", notes:"Notes", thread:"Airbnb thread", orig:"Original earnings"};
-  var BK_OPTIONAL = {thread:1, orig:1};
+    tds:"TDS withheld", adj:"Adjustments", status:"Status", code:"Airbnb code", notes:"Notes", thread:"Airbnb thread", orig:"Original earnings",
+    booked:"Booked on"};
+  var BK_OPTIONAL = {thread:1, orig:1, booked:1};
   var PY_DEF = {pid:"Payment ID", date:"Date", payer:"Payer", amount:"Amount", mode:"Mode", upinote:"UPI note", flat:"Flat",
     ci:"Check-in", co:"Check-out", booking:"Booking ID"};
   var PY_OPTIONAL = {};
@@ -487,35 +570,164 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
   function paidF(n){ var a = pL("amount"), b = pL("booking"); return "=SUMIFS(Payments!$" + a + ":$" + a + ",Payments!$" + b + ":$" + b + "," + bL("id") + n + ")"; }
   function earnF(n){ return "=" + bL("price") + n + "-" + bL("fee") + n + "+" + bL("adj") + n; }
 
-  function readSheet(){
+  // ---------- reading: the bookings sheet, its Flags tab, and the costs sheet ----------
+  function costSetting(){ try { return JSON.parse(lsGet("bd_costs") || "null"); } catch (e) { return null; } }
+  function readCostsRaw(){
+    var c = costSetting();
+    if (!c || !c.id) return Promise.resolve(null);
+    return Promise.all([
+      call("get_values", {spreadsheetId:c.id, range:"Transactions!A:T"}),
+      call("get_values", {spreadsheetId:c.id, range:"Recurring!A:K"})
+    ]).then(function(r){ return {name:c.name || "", t:(r[0] && r[0].values) || [], r:(r[1] && r[1].values) || []}; })
+      .catch(function(e){ if (e && e.code === "offline") throw e; return {name:c.name || "", error:(e && e.message) || "Couldn't read it"}; });
+  }
+  function fetchRaw(){
     return Promise.all([
       call("get_values", {spreadsheetId:SHEET, range:"Bookings!A:Z"}),
-      call("get_values", {spreadsheetId:SHEET, range:"Payments!A:Z"})
-    ]).then(function(res){
-      var b = (res[0] && res[0].values) || [], p = (res[1] && res[1].values) || [];
-      var bm = headerMap(b[0], BK_DEF, BK_OPTIONAL, "Bookings"), pm = headerMap(p[0], PY_DEF, PY_OPTIONAL, "Payments");
-      BKMAP = bm; PYMAP = pm;
-      var g = function(r, k){ return bm[k] === undefined ? undefined : r[bm[k]]; };
-      var gp = function(r, k){ return pm[k] === undefined ? undefined : r[pm[k]]; };
-      var maxD = 0, maxP = 0, bookings = [];
-      b.forEach(function(r, i){
-        var id = g(r, "id");
-        if (i === 0 || !id) return;
-        var m = /^D(\d+)$/.exec(id); if (m) maxD = Math.max(maxD, Number(m[1]));
-        var ci = sheetDateToISO(g(r, "ci")), co = sheetDateToISO(g(r, "co"));
-        var earnRaw = g(r, "earn"), origRaw = g(r, "orig");
-        bookings.push({row:i+1, id:id, src:g(r, "src")||"", flat:g(r, "flat")||"", guest:g(r, "guest")||"", phone:(g(r, "phone")||"").trim(), guests:g(r, "guests")||"",
-          ci:ci, co:co, nights:(ci && co) ? isoToDays(co)-isoToDays(ci) : 0,
-          total:num(g(r, "total")), gst:num(g(r, "gst")), price:num(g(r, "price")), fee:num(g(r, "fee")), earn:num(earnRaw), tds:num(g(r, "tds")), adj:num(g(r, "adj")),
-          earnBlank:(earnRaw === undefined || String(earnRaw).trim() === ""),
-          orig:(origRaw === undefined || String(origRaw).trim() === "") ? null : num(origRaw),
-          status:g(r, "status")||"", code:g(r, "code")||"", notes:g(r, "notes")||"", thread:(g(r, "thread")||"").replace(/\D/g, "")});
-      });
-      var payRows = [];
-      p.forEach(function(r, i){ var m = /^p(\d+)$/.exec(gp(r, "pid")||""); if (m) maxP = Math.max(maxP, Number(m[1])); if (i > 0) payRows.push({row:i+1, id:gp(r, "booking")||""}); });
-      return {bookings:bookings, lastRow:b.length, nextPayRow:p.length+1, payRows:payRows,
-        nextId:"D"+String(maxD+1).padStart(3,"0"), nextPay:"p"+String(maxP+1).padStart(2,"0"), at:new Date()};
+      call("get_values", {spreadsheetId:SHEET, range:"Payments!A:Z"}),
+      call("get_values", {spreadsheetId:SHEET, range:"Flags!A:F"}).catch(function(e){ if (e && e.code === "offline") throw e; return {values:null}; }),
+      readCostsRaw()
+    ]).then(function(r){
+      return {b:(r[0] && r[0].values) || [], p:(r[1] && r[1].values) || [], f:r[2] ? r[2].values : null, c:r[3], at:Date.now()};
     });
+  }
+  function readSheet(){
+    return fetchRaw().then(function(raw){ var s = parseRaw(raw); saveCache(raw); return s; });
+  }
+  // The last good read is kept on the phone so the app opens without internet.
+  function cacheKey(){ return "bd_cache_" + SHEET; }
+  function saveCache(raw){ var i = info(); lsSet(cacheKey(), JSON.stringify({raw:raw, name:i.sheetName, access:i.access})); }
+  function loadCache(){ try { var c = JSON.parse(lsGet(cacheKey()) || "null"); return c && c.raw && c.raw.b ? c : null; } catch (e) { return null; } }
+
+  function parseRaw(raw){
+    var b = raw.b || [], p = raw.p || [];
+    var bm = headerMap(b[0], BK_DEF, BK_OPTIONAL, "Bookings"), pm = headerMap(p[0], PY_DEF, PY_OPTIONAL, "Payments");
+    BKMAP = bm; PYMAP = pm;
+    var g = function(r, k){ return bm[k] === undefined ? undefined : r[bm[k]]; };
+    var gp = function(r, k){ return pm[k] === undefined ? undefined : r[pm[k]]; };
+    var maxD = 0, maxP = 0, bookings = [], flatN = {};
+    b.forEach(function(r, i){
+      var id = g(r, "id");
+      if (i === 0 || !id) return;
+      var m = /^D(\d+)$/.exec(id); if (m) maxD = Math.max(maxD, Number(m[1]));
+      var ci = sheetDateToISO(g(r, "ci")), co = sheetDateToISO(g(r, "co"));
+      var earnRaw = g(r, "earn"), origRaw = g(r, "orig"), notes = g(r, "notes")||"";
+      var flat = (g(r, "flat")||"").trim(); if (flat) flatN[flat] = (flatN[flat] || 0) + 1;
+      bookings.push({row:i+1, id:id, src:g(r, "src")||"", flat:flat, guest:g(r, "guest")||"", phone:(g(r, "phone")||"").trim(), guests:g(r, "guests")||"",
+        ci:ci, co:co, nights:(ci && co) ? isoToDays(co)-isoToDays(ci) : 0,
+        total:num(g(r, "total")), gst:num(g(r, "gst")), price:num(g(r, "price")), fee:num(g(r, "fee")), earn:num(earnRaw), tds:num(g(r, "tds")), adj:num(g(r, "adj")),
+        earnBlank:(earnRaw === undefined || String(earnRaw).trim() === ""),
+        orig:(origRaw === undefined || String(origRaw).trim() === "") ? null : num(origRaw),
+        booked:anyDate(g(r, "booked")),
+        status:g(r, "status")||"", code:g(r, "code")||"", notes:notes, thread:(g(r, "thread")||"").replace(/\D/g, "")});
+    });
+    FLATS = Object.keys(flatN).sort(function(x, y){ return flatN[y] - flatN[x] || (x < y ? -1 : 1); });
+    var payRows = [];
+    p.forEach(function(r, i){ var m = /^p(\d+)$/.exec(gp(r, "pid")||""); if (m) maxP = Math.max(maxP, Number(m[1])); if (i > 0) payRows.push({row:i+1, id:gp(r, "booking")||""}); });
+    return {bookings:bookings, lastRow:b.length, nextPayRow:p.length+1, payRows:payRows, flatN:flatN,
+      flags:parseFlags(raw.f), costs:parseCosts(raw.c), offline:false,
+      nextId:"D"+String(maxD+1).padStart(3,"0"), nextPay:"p"+String(maxP+1).padStart(2,"0"), at:new Date(raw.at || Date.now())};
+  }
+
+  // Dates written in many ways: 2026-11-18, 18-Nov-2026, 18 Nov 2026, 18 November 2026.
+  function anyDate(x){
+    x = String(x || "").trim();
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(x); if (m) return m[1] + "-" + m[2] + "-" + m[3];
+    m = /^(\d{1,2})[ -]([A-Za-z]{3})[a-z]*[ -,]*(\d{4})/.exec(x);
+    if (m){ var mo = MONTHS[m[2].charAt(0).toUpperCase() + m[2].slice(1,3).toLowerCase()]; if (mo) return m[3] + "-" + String(mo).padStart(2,"0") + "-" + m[1].padStart(2,"0"); }
+    return "";
+  }
+  function firstDateIn(x){
+    var m = /(\d{4}-\d{2}-\d{2})|(\d{1,2}[ -](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[ -]\d{4})/.exec(String(x || ""));
+    return m ? anyDate(m[0]) : "";
+  }
+  function emailDate(notes){ var m = /From email (\d{1,2} [A-Za-z]{3}[a-z]* \d{4})/.exec(notes || ""); return m ? anyDate(m[1]) : ""; }
+
+  // ---------- Flags tab: what the sync and email relay want you to look at ----------
+  // Rows come in two shapes: [Booking ID, Issue, Resolved?] and [Date, Booking ID, Issue, Status].
+  // A row is open while its status cell is empty or says Open. Enquiries show for 2 days (Airbnb's
+  // 24-hour reply window), other checks for 14 days, rows marked Open until they are resolved.
+  function parseFlags(rows){
+    if (!rows || !rows.length) return null;
+    var t = isoToDays(todayISO()), groups = {}, order = [];
+    rows.forEach(function(r, i){
+      if (i === 0) return;
+      var a = String(r[0] || "").trim(), d = anyDate(a), id, issue, sc;
+      if (d){ id = String(r[1] || "").trim(); issue = String(r[2] || ""); sc = 3; }
+      else { id = a; issue = String(r[1] || ""); sc = 2; }
+      issue = issue.trim(); if (!issue) return;
+      var st = String(r[sc] || "").trim(), marked = /^open$/i.test(st);
+      if (st && !marked) return;
+      if (/flipped|changed Confirmed to Completed|already match sheet/i.test(issue) && !marked) return;
+      d = d || firstDateIn(issue);
+      if (!d && !marked) return;
+      var type = /request\/enquiry|enquiry, not a booking/i.test(issue) ? "enquiry" : /guest count/i.test(issue) ? "guests" :
+        /conflict|confirm which booking|identity/i.test(issue) ? "conflict" : "check";
+      var age = d ? t - isoToDays(d) : 0;
+      if (!marked && (type === "enquiry" ? age > 1 : age > 14)) return;
+      var ids = (id.match(/\b[AD]\d{3}\b/g) || issue.match(/\b[AD]\d{3}\b/g) || []).filter(function(x, k, arr){ return arr.indexOf(x) === k; });
+      var thread = (/thread (\d{6,})/.exec(issue) || [])[1] || "";
+      var key = type === "enquiry" ? "e|" + (thread || i) : type + "|" + ids.join(",");
+      if (!ids.length && type !== "enquiry") key = type + "|row" + i;
+      var g = groups[key];
+      if (!g){ g = groups[key] = {key:key, type:type, ids:ids, rows:[], date:d, issue:issue, thread:thread}; order.push(g); }
+      g.rows.push({row:i + 1, col:sc});
+      if (d >= g.date){ g.date = d; g.issue = issue; if (thread) g.thread = thread; }
+    });
+    return order.sort(function(x, y){ return x.date < y.date ? 1 : x.date > y.date ? -1 : 0; });
+  }
+
+  // ---------- costs: a Transactions + Recurring sheet such as Death & Taxes ----------
+  function parseCosts(c){
+    if (!c) return null;
+    if (c.error) return {error:c.error, name:c.name};
+    var hm = function(head, names){ var m = {}; (head || []).forEach(function(x, i){ var k = normHead(x); Object.keys(names).forEach(function(n){ if (m[n] === undefined && k === names[n]) m[n] = i; }); }); return m; };
+    var TX = {date:"date", type:"type", amt:"amount", book:"book", flat:"flat", cat:"category", status:"status"};
+    var RC = {name:"name", type:"type", amt:"amount", book:"book", flat:"flat", cat:"category", start:"start", end:"end"};
+    var tm = hm(c.t[0], TX), rm = hm(c.r[0], RC);
+    if (tm.date === undefined || tm.amt === undefined || tm.type === undefined) return {error:"The Transactions tab needs Date, Type and Amount columns.", name:c.name};
+    var v = function(row, m, k){ return m[k] === undefined ? "" : String(row[m[k]] || "").trim(); };
+    var tx = c.t.slice(1).map(function(row){ return {date:anyDate(v(row, tm, "date")), type:v(row, tm, "type"), amt:num(v(row, tm, "amt")), book:v(row, tm, "book"),
+      flat:v(row, tm, "flat"), cat:v(row, tm, "cat") || "Other", status:v(row, tm, "status")}; })
+      .filter(function(x){ return x.date && x.type === "Out" && x.amt > 0 && !/^ignored$/i.test(x.status); });
+    var rec = c.r.slice(1).map(function(row){ return {name:v(row, rm, "name"), type:v(row, rm, "type"), amt:num(v(row, rm, "amt")), book:v(row, rm, "book"),
+      flat:v(row, rm, "flat"), cat:v(row, rm, "cat") || "Other", start:anyDate(v(row, rm, "start")), end:anyDate(v(row, rm, "end"))}; })
+      .filter(function(x){ return x.name && x.type === "Out" && x.amt > 0; });
+    // The business book is the one whose rows name these flats most often.
+    var bk = {};
+    tx.concat(rec).forEach(function(x){ if (x.book && FLATS.indexOf(x.flat) >= 0) bk[x.book] = (bk[x.book] || 0) + 1; });
+    var book = Object.keys(bk).sort(function(x, y){ return bk[y] - bk[x]; })[0] || "";
+    return {name:c.name, book:book, tx:tx.filter(function(x){ return x.book === book; }), rec:rec.filter(function(x){ return x.book === book; })};
+  }
+  // Costs for one flat in one month: logged rows first; a recurring cost with nothing logged that month
+  // (same flat and category) counts at its planned amount. Rows with no flat are shared equally.
+  function monthCosts(y, m, flat){
+    var C = S.costs; if (!C || C.error) return null;
+    var ms = y + "-" + String(m).padStart(2,"0"), first = ms + "-01", last = ms + "-31", share = FLATS.length || 1;
+    var lines = {}, total = 0, planned = 0, check = 0;
+    function add(cat, amt, kind){
+      var l = lines[cat] || (lines[cat] = {cat:cat, amt:0, planned:false, shared:false});
+      l.amt += amt; if (kind === "planned"){ l.planned = true; planned += amt; } if (kind === "shared") l.shared = true; total += amt;
+    }
+    var logged = {};
+    C.tx.forEach(function(x){
+      if (x.date.slice(0,7) !== ms) return;
+      if (x.flat === flat){ add(x.cat, x.amt, "own"); logged[x.cat] = 1; if (/check/i.test(x.status)) check++; }
+      else if (!x.flat){ add(x.cat, x.amt / share, "shared"); if (/check/i.test(x.status)) check++; }
+    });
+    var byName = {};
+    C.rec.forEach(function(x){ if (x.flat === flat || !x.flat) (byName[x.name + "|" + x.flat] = byName[x.name + "|" + x.flat] || []).push(x); });
+    Object.keys(byName).forEach(function(k){
+      var vs = byName[k].slice().sort(function(a, b){ return a.start < b.start ? -1 : 1; });
+      var act = vs.filter(function(x){ return (!x.start || x.start <= last) && (!x.end || x.end >= first); })[0];
+      if (!act && vs[0].start > last) act = vs[0]; // before tracking began: use the first known amount
+      if (!act) return;
+      if (act.flat === flat && logged[act.cat]) return;
+      if (!act.flat && C.tx.some(function(x){ return x.date.slice(0,7) === ms && !x.flat && x.cat === act.cat; })) return;
+      add(act.cat, act.flat ? act.amt : act.amt / share, "planned");
+    });
+    return {total:total, planned:planned, check:check,
+      lines:Object.keys(lines).map(function(k){ return lines[k]; }).sort(function(a, b){ return b.amt - a.amt; })};
   }
 
   // Row where a booking checking in on `ci` belongs. Sheet runs newest check-in first; a new row goes
@@ -559,7 +771,8 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
   function monthStats(y, m, flat){
     var start = ymDays(y, m), end = m === 12 ? ymDays(y+1, 1) : ymDays(y, m+1), days = end - start;
     var st = {days:days, earn:0, price:0, fee:0, gst:0, nights:0, bookings:0, direct:0, cancelled:0, lost:0, lostN:0, unentered:0,
-              by:{Hivado:{earn:0, nights:0}, Mogro:{earn:0, nights:0}}};
+              by:{}};
+    FLATS.forEach(function(f){ st.by[f] = {earn:0, nights:0}; });
     var occupied = {};
     S.bookings.forEach(function(b){
       if (flat !== "All" && b.flat !== flat) return;
@@ -588,7 +801,7 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
         if (!occupied[key]){ occupied[key] = 1; if (b.flat){ st.nights++; if (st.by[b.flat]) st.by[b.flat].nights++; } }
       }
     });
-    var flatsCount = flat === "All" ? FLATS.length : 1;
+    var flatsCount = flat === "All" ? (FLATS.length || 1) : 1;
     st.occ = st.nights / (days * flatsCount);
     st.adr = st.nights ? st.price / st.nights : 0;
     return st;
@@ -597,7 +810,6 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
   // ---------- TODAY / DASHBOARD ----------
   function bookingCard(b, onClick){
     var today = todayISO(), sg = stage(b, today);
-    var flatCls = b.flat === "Mogro" ? "mog" : b.flat === "Hivado" ? "" : "none";
     var line1 = [b.flat || "Flat not known", range(b)].join(" · ");
     var lostAmt = lostOn(b);
     var line2 = [b.nights ? plural(b.nights, "night") : null, b.guests ? plural(Number(b.guests), "guest") : null, b.src, b.id,
@@ -620,7 +832,7 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
         h("span", {class:"meta"}, [phone])
       ]),
       h("span", {class:"side"}, [
-        h("span", {class:"av", "aria-hidden":"true"}, [initials(b.guest), h("i", {class:flatCls})]),
+        h("span", {class:"av", "aria-hidden":"true"}, [initials(b.guest), h("i", {style:"background:" + flatColor(b.flat)})]),
         h("span", {class:"amt", text:rs(keptOf(b))})
       ])
     ]), acts.length ? h("div", {class:"acts"}, acts) : null]);
@@ -698,23 +910,186 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
     if (items.length > 8) list.appendChild(h("button", {type:"button", class:"btn ghost", onclick:function(){ view.seg = "upcoming"; go("bookings"); }, text:"See all "+items.length}));
   }
 
-  function renderAlerts(){
-    var box = clear($("alerts")), today = isoToDays(todayISO());
-    var noPhone = S.bookings.filter(function(b){ return b.status !== "Cancelled" && b.status !== "Extra payment" && b.co && isoToDays(b.co) > today && !b.phone; });
-    var missing = S.bookings.filter(function(b){ return b.status !== "Cancelled" && b.status !== "Extra payment" && (!b.flat || !b.ci || !b.co); });
+  function allFlatsLabel(){ return FLATS.length === 2 ? "Both flats" : "All flats"; }
+  function isLive(b){ return b.status !== "Cancelled" && b.status !== "Extra payment" && b.ci && b.co && b.nights > 0; }
+  function bookingById(id){ for (var i = 0; i < S.bookings.length; i++) if (S.bookings[i].id === id) return S.bookings[i]; return null; }
+  function canWrite(){ return window.BD_ACCESS !== "viewer" && S && !S.offline; }
+
+  // ---------- NEEDS YOU: the Flags tab plus the checks the app does itself ----------
+  var NEED_CATS = [["all","All"],["enquiry","Enquiries"],["conflict","Conflicts"],["check","Checks"],["fill","To fill in"]];
+  function needItems(){
+    var items = [], today = isoToDays(todayISO());
+    (S.flags || []).forEach(function(g){
+      var age = g.date ? today - isoToDays(g.date) : 0;
+      var when = !g.date ? "" : age <= 0 ? "Today" : age === 1 ? "Yesterday" : pretty(g.date);
+      var cat = g.type === "enquiry" ? "enquiry" : g.type === "conflict" ? "conflict" : "check";
+      var title = g.type === "enquiry" ? "Enquiry waiting for a reply" : g.type === "conflict" ? "Two bookings may clash" : g.type === "guests" ? "Guest count differs from Airbnb" : "Needs a check";
+      var detail = g.issue.length > 180 ? g.issue.slice(0, 177) + "…" : g.issue;
+      var acts = [];
+      if (g.type === "enquiry" && g.thread) acts.push({text:"Reply on Airbnb", href:airbnbLink(g.thread)});
+      g.ids.slice(0, 2).forEach(function(id){ var b = bookingById(id); if (b) acts.push({text:"Open " + id, fn:function(){ openEditor(b); }}); });
+      items.push({cat:cat, title:title, when:when, detail:detail, acts:acts, g:g});
+    });
     var noAmount = S.bookings.filter(unchecked);
-    if (noAmount.length) box.appendChild(h("div", {class:"alert"}, [
-      h("span", {class:"ic", "aria-hidden":"true", text:"!"}),
-      h("span", {class:"tx", text:plural(noAmount.length, "cancelled booking") + " " + (noAmount.length === 1 ? "has" : "have") + " not checked yet, counted as ₹0 until Earnings and Original earnings are filled."}),
-      h("button", {type:"button", text:"Open", onclick:function(){ view.seg = "cancelled"; view.nophone = false; go("bookings"); }})]));
-    if (noPhone.length) box.appendChild(h("div", {class:"alert"}, [
-      h("span", {class:"ic", "aria-hidden":"true", text:"!"}),
-      h("span", {class:"tx", text:plural(noPhone.length, "upcoming stay") + " " + (noPhone.length === 1 ? "has" : "have") + " no phone number."}),
-      h("button", {type:"button", text:"Add phones", onclick:function(){ view.seg = "upcoming"; view.nophone = true; go("bookings"); }})]));
-    if (missing.length) box.appendChild(h("div", {class:"alert"}, [
-      h("span", {class:"ic", "aria-hidden":"true", text:"!"}),
-      h("span", {class:"tx", text:plural(missing.length, "booking") + " " + (missing.length === 1 ? "is" : "are") + " missing the flat or dates."}),
-      h("button", {type:"button", text:"Fix them", onclick:function(){ view.seg = "missing"; view.nophone = false; go("bookings"); }})]));
+    if (noAmount.length) items.push({cat:"fill", title:plural(noAmount.length, "cancelled booking") + " not checked yet",
+      detail:"Counted as ₹0 until Earnings and Original earnings are filled.", acts:[{text:"Open", fn:function(){ view.seg = "cancelled"; view.nophone = false; go("bookings"); }}]});
+    var noPhone = S.bookings.filter(function(b){ return b.status !== "Cancelled" && b.status !== "Extra payment" && b.co && isoToDays(b.co) > today && !b.phone; });
+    if (noPhone.length) items.push({cat:"fill", title:plural(noPhone.length, "upcoming stay") + " with no phone number", detail:"", acts:[{text:"Add phones", fn:function(){ view.seg = "upcoming"; view.nophone = true; go("bookings"); }}]});
+    var missing = S.bookings.filter(function(b){ return b.status !== "Cancelled" && b.status !== "Extra payment" && (!b.flat || !b.ci || !b.co); });
+    if (missing.length) items.push({cat:"fill", title:plural(missing.length, "booking") + " missing the flat or dates", detail:"", acts:[{text:"Fix them", fn:function(){ view.seg = "missing"; view.nophone = false; go("bookings"); }}]});
+    return items;
+  }
+  function markHandled(g, btn){
+    if (!canWrite()){ toast(S && S.offline ? "You're offline. Try again when you're back online." : "View only. Ask the sheet owner for Editor access."); return; }
+    btn.disabled = true; btn.textContent = "Saving…";
+    g.rows.reduce(function(p, r){ return p.then(function(){ return call("update_formulas", {spreadsheetId:SHEET, range:"Flags!" + cl(r.col) + r.row, formulas:[["Resolved"]]}); }); }, Promise.resolve())
+      .then(function(){ toast("Marked as handled"); return reload(); })
+      .catch(function(e){ btn.disabled = false; btn.textContent = "Mark handled"; toast("Couldn't save that. " + errText(e)); });
+  }
+  function renderAlerts(){
+    var items = needItems(), box = clear($("alerts")), chips = clear($("needchips"));
+    var n = {}; NEED_CATS.forEach(function(c){ n[c[0]] = c[0] === "all" ? items.length : items.filter(function(x){ return x.cat === c[0]; }).length; });
+    if (view.need !== "all" && !n[view.need]) view.need = "all";
+    $("needscount").textContent = items.length ? plural(items.length, "thing") : "";
+    NEED_CATS.forEach(function(c){
+      if (c[0] !== "all" && !n[c[0]]) return;
+      chips.appendChild(h("button", {type:"button", class:"chip", "aria-pressed":String(view.need === c[0]), onclick:function(){ view.need = c[0]; renderAlerts(); }}, [c[1], h("span", {class:"n", text:"(" + n[c[0]] + ")"})]));
+    });
+    chips.hidden = items.length < 2;
+    var shown = items.filter(function(x){ return view.need === "all" || x.cat === view.need; });
+    if (!shown.length){ box.appendChild(h("p", {class:"empty", text: S.flags === null ? "Nothing needs you right now. (No Flags tab in this sheet, so only the app's own checks run.)" : "Nothing needs you right now."})); return; }
+    shown.forEach(function(it){
+      var btns = h("div", {class:"btns"});
+      it.acts.forEach(function(a){
+        btns.appendChild(a.href ? h("a", {href:a.href, target:"_blank", rel:"noopener", text:a.text}) : h("button", {type:"button", text:a.text, onclick:a.fn}));
+      });
+      if (it.g && canWrite()){ var hb = h("button", {type:"button", text:"Mark handled"}); hb.addEventListener("click", function(){ markHandled(it.g, hb); }); btns.appendChild(hb); }
+      box.appendChild(h("div", {class:"alert multi"}, [
+        h("span", {class:"ic", "aria-hidden":"true", text:"!"}),
+        h("span", {class:"tx"}, [h("b", {text:it.title + (it.when ? " · " + it.when : "")}),
+          it.detail ? h("span", {class:"t2", text:it.detail}) : null, btns.childNodes.length ? btns : null])]));
+    });
+  }
+
+  // ---------- who sleeps where, night by night ----------
+  // occ[flat][day] = booking. A night belongs to the day the guest wakes up on the night of.
+  function occMap(){
+    var occ = {}; FLATS.forEach(function(f){ occ[f] = {}; });
+    S.bookings.forEach(function(b){
+      if (!isLive(b) || !occ[b.flat]) return;
+      for (var d = isoToDays(b.ci), e = isoToDays(b.co); d < e; d++) occ[b.flat][d] = b;
+    });
+    return occ;
+  }
+  function dayLabel(d){ var p = daysToISO(d).split("-"); return Number(p[2]) + " " + MNAME[Number(p[1]) - 1]; }
+
+  // ---------- NEXT 60 DAYS + PACE ----------
+  function renderCalendar(){
+    var t = isoToDays(todayISO()), occ = occMap(), N = 60;
+    var lg = clear($("callegend"));
+    FLATS.forEach(function(f){ lg.appendChild(h("span", {}, [h("span", {class:"dot", style:"background:" + flatColor(f)}), f])); });
+    lg.appendChild(h("span", {}, [h("span", {class:"dot", style:"background:var(--warn)"}), "Free night between stays"]));
+    var wd = (new Date(t * 86400000).getUTCDay() + 6) % 7, start = t - wd, last = t + N - 1, end = last + (6 - ((new Date(last * 86400000).getUTCDay() + 6) % 7));
+    var cal = clear($("cal")), gaps = [];
+    ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].forEach(function(x){ cal.appendChild(h("div", {class:"wd", text:x})); });
+    for (var d = start; d <= end; d++){
+      if (d < t || d > last){ cal.appendChild(h("div")); continue; }
+      var bars = [], on = [], gapNight = false;
+      FLATS.forEach(function(f){
+        var b = occ[f][d], gap = !b && occ[f][d - 1] && occ[f][d + 1] && d > t;
+        if (b) on.push(b);
+        if (gap){ gapNight = true; gaps.push({d:d, flat:f}); }
+        bars.push(h("span", {class:"nb" + (b ? " on" : gap ? " gap" : ""), style: b ? "background:" + flatColor(f) : ""}));
+      });
+      var dt = new Date(d * 86400000), first = dt.getUTCDate() === 1 || d === t;
+      var cell = h("button", {type:"button", class:"day" + (d === t ? " today" : ""), "aria-label":dayLabel(d) + ": " + (on.length ? on.map(function(b){ return b.flat + ", " + b.guest; }).join("; ") : "free") + (gapNight ? ", free night between stays" : "")},
+        [h("span", {class:"dn", text: first ? dayLabel(d) : String(dt.getUTCDate())}), h("span", {style:"display:grid;gap:2px"}, bars)]);
+      (function(dd, list){ cell.addEventListener("click", function(){ pickDay(dd, list); }); })(d, on);
+      cal.appendChild(cell);
+    }
+    renderPace(occ, t, gaps);
+  }
+  function pickDay(d, list){
+    var host = $("calpick"); if (!host){ host = h("div", {id:"calpick", class:"stack"}); $("cal").insertAdjacentElement("afterend", host); }
+    clear(host);
+    if (!list.length){ host.appendChild(h("p", {class:"hint", style:"margin:0", text:dayLabel(d) + ": nothing booked on this night."})); return; }
+    host.appendChild(h("p", {class:"hint", style:"margin:0", text:"Night of " + dayLabel(d)}));
+    list.forEach(function(b){ host.appendChild(bookingCard(b, openEditor)); });
+  }
+  // Lead time and last year's pace need a Booked on date (a "Booked on" column, or the date in "From email …" notes).
+  function renderPace(occ, t, gaps){
+    var box = clear($("pace")), al = clear($("calalerts")), W = 30, nf = FLATS.length || 1;
+    var booked = 0; FLATS.forEach(function(f){ for (var d = t; d < t + W; d++) if (occ[f][d]) booked++; });
+    var avail = W * nf, free = avail - booked;
+    // Same window a year ago: nights that were already booked by this date last year.
+    var ly = 0, lyAll = 0, withDate = 0, total = 0;
+    S.bookings.forEach(function(b){
+      if (!isLive(b)) return;
+      var a = Math.max(isoToDays(b.ci), t - 365), z = Math.min(isoToDays(b.co), t - 365 + W);
+      if (z <= a) return;
+      total++; lyAll += z - a;
+      if (b.booked){ withDate++; if (isoToDays(b.booked) <= t - 365) ly += z - a; }
+    });
+    var lyOk = total >= 5 && withDate / total >= 0.6;
+    box.appendChild(h("div", {class:"kpi"}, [h("div", {class:"k", text:"Booked, next 30 days"}), h("div", {class:"v", text:Math.round(booked / avail * 100) + "%"}),
+      h("div", {class:"d", text:booked + " of " + avail + " nights"})]));
+    var dd = lyOk ? booked - ly : null;
+    box.appendChild(h("div", {class:"kpi"}, [h("div", {class:"k", text:"Same point last year"}), h("div", {class:"v", text: lyOk ? Math.round(ly / avail * 100) + "%" : "–"}),
+      h("div", {class:"d " + (dd === null ? "" : dd >= 0 ? "up" : "down"), text: lyOk ? (dd >= 0 ? "▲ " : "▼ ") + Math.abs(dd) + " nights vs then" : "Needs a Booked on date on each booking"})]));
+    var leads = [];
+    S.bookings.forEach(function(b){ if (isLive(b) && b.booked && b.src !== "Direct"){ var l = isoToDays(b.ci) - isoToDays(b.booked); if (l >= 0 && l < 400 && isoToDays(b.ci) > t - 365) leads.push(l); } });
+    leads.sort(function(a, b){ return a - b; });
+    if (leads.length >= 5){
+      var med = leads[Math.floor(leads.length / 2)];
+      box.appendChild(h("div", {class:"kpi wide"}, [h("div", {class:"k", text:"Guests usually book"}), h("div", {class:"v", text:med + " days ahead"}),
+        h("div", {class:"d", text:"Middle value over the last 12 months of Airbnb bookings (" + leads.length + " with a booked date)."})]));
+    }
+    function alertRow(title, detail){ al.appendChild(h("div", {class:"alert multi"}, [h("span", {class:"ic", "aria-hidden":"true", text:"!"}), h("span", {class:"tx"}, [h("b", {text:title}), detail ? h("span", {class:"t2", text:detail}) : null])])); }
+    FLATS.forEach(function(f){
+      var any = false; for (var d = t; d < t + W; d++) if (occ[f][d]) { any = true; break; }
+      if (!any) alertRow(f + " has nothing booked in the next 30 days.", "Check the Airbnb calendar is open, then consider a price drop.");
+    });
+    if (gaps.length) alertRow(plural(gaps.length, "free night") + (gaps.length === 1 ? " sits" : " sit") + " between two stays.", gaps.slice(0, 6).map(function(g){ return g.flat + " " + dayLabel(g.d); }).join(", ") + (gaps.length > 6 ? " and more" : "") + ". Short gaps are easiest to fill with a small discount.");
+    if (dd !== null && dd < -2) alertRow("You are " + Math.abs(dd) + " nights behind last year for the next 30 days.", "");
+  }
+
+  // ---------- BY DAY OF WEEK (last 12 months) ----------
+  function renderWeekdays(){
+    var t = isoToDays(todayISO()), from = t - 365, order = [1,2,3,4,5,6,0], NM = {0:"Sun",1:"Mon",2:"Tue",3:"Wed",4:"Thu",5:"Fri",6:"Sat"};
+    var sel = view.wkflat && FLATS.indexOf(view.wkflat) >= 0 ? view.wkflat : "";
+    var fc = clear($("wkchips"));
+    [""].concat(FLATS).forEach(function(f){ fc.appendChild(h("button", {type:"button", class:"chip", "aria-pressed":String(sel === f), text: f || allFlatsLabel(), onclick:function(){ view.wkflat = f; renderWeekdays(); }})); });
+    var flats = sel ? [sel] : FLATS, stat = {};
+    order.forEach(function(w){ stat[w] = {avail:0, nights:0, earn:0}; });
+    for (var d = from; d < t; d++) stat[new Date(d * 86400000).getUTCDay()].avail += flats.length;
+    S.bookings.forEach(function(b){
+      if (!isLive(b) || flats.indexOf(b.flat) < 0) return;
+      var per = keptOf(b) / b.nights;
+      for (var d = Math.max(isoToDays(b.ci), from), e = Math.min(isoToDays(b.co), t); d < e; d++){ var s2 = stat[new Date(d * 86400000).getUTCDay()]; s2.nights++; s2.earn += per; }
+    });
+    var bars = clear($("wkbars")), mx = Math.max.apply(null, order.map(function(w){ return stat[w].avail ? stat[w].nights / stat[w].avail : 0; })) || 1;
+    var col = sel ? flatColor(sel) : "var(--fg)";
+    bars.setAttribute("aria-label", "Occupancy by day of week, last 12 months: " + order.map(function(w){ return NM[w] + " " + Math.round(stat[w].avail ? stat[w].nights / stat[w].avail * 100 : 0) + "%"; }).join(", "));
+    order.forEach(function(w){
+      var s2 = stat[w], occ = s2.avail ? s2.nights / s2.avail : 0;
+      bars.appendChild(h("div", {}, [h("b", {text:Math.round(occ * 100) + "%"}),
+        h("div", {class:"col"}, [h("span", {style:"background:" + col + ";height:" + Math.max(2, occ / mx * 100) + "%"})]),
+        h("b", {text:NM[w]}), h("small", {text: s2.nights ? compact(s2.earn / s2.nights) : "–"})]));
+    });
+    var tb = h("table", {}, [h("thead", {}, [h("tr", {}, ["Day","Nights booked","Occupancy","Earned per night"].map(function(x){ return h("th", {text:x}); }))])]);
+    var body = h("tbody"); tb.appendChild(body);
+    order.forEach(function(w){ var s2 = stat[w]; body.appendChild(h("tr", {}, [h("td", {text:NM[w]}), h("td", {text:s2.nights + " of " + s2.avail}),
+      h("td", {text:s2.avail ? Math.round(s2.nights / s2.avail * 100) + "%" : "–"}), h("td", {text: s2.nights ? rs(s2.earn / s2.nights) : "–"})])); });
+    clear($("wktable")).appendChild(tb);
+    var al = clear($("wkalerts")), ok = order.filter(function(w){ return stat[w].nights >= 8; });
+    if (ok.length >= 3){
+      var byRate = ok.slice().sort(function(a, b){ return stat[b].earn / stat[b].nights - stat[a].earn / stat[a].nights; });
+      var hi = byRate[0], lo = byRate[byRate.length - 1], byOcc = ok.slice().sort(function(a, b){ return stat[a].nights / stat[a].avail - stat[b].nights / stat[b].avail; });
+      var dead = byOcc[0], rateHi = stat[hi].earn / stat[hi].nights, rateLo = stat[lo].earn / stat[lo].nights;
+      al.appendChild(h("div", {class:"alert multi"}, [h("span", {class:"ic", "aria-hidden":"true", text:"!"}), h("span", {class:"tx"}, [
+        h("b", {text:NM[dead] + " is your quietest night (" + Math.round(stat[dead].nights / stat[dead].avail * 100) + "% booked)."}),
+        h("span", {class:"t2", text:NM[hi] + " earns the most per night (" + rs(rateHi) + ")" + (hi !== lo ? ", " + NM[lo] + " the least (" + rs(rateLo) + ")." : ".")})])]));
+    }
   }
 
   function delta(cur, prev, fmt){
@@ -730,7 +1105,7 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
     var st = monthStats(y, m, view.dflat), pv = monthStats(py, pm, view.dflat);
     var fchips = clear($("dflat"));
     ["All"].concat(FLATS).forEach(function(f){
-      fchips.appendChild(h("button", {type:"button", class:"chip", "aria-pressed":String(view.dflat === f), text: f === "All" ? "Both flats" : f, onclick:function(){ view.dflat = f; renderKpis(); }}));
+      fchips.appendChild(h("button", {type:"button", class:"chip", "aria-pressed":String(view.dflat === f), text: f === "All" ? allFlatsLabel() : f, onclick:function(){ view.dflat = f; renderKpis(); }}));
     });
     var today = todayISO(), cur = today.slice(0,7) === y+"-"+String(m).padStart(2,"0");
     var k = clear($("kpis"));
@@ -739,11 +1114,27 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
       h("div", {}, [h("div", {class:"k", text:"Earnings, excl. GST" + (cur ? " (incl. booked days ahead)" : "")}), h("div", {class:"v", text:rs(st.earn)}), h("div", {class:"d " + de.c, text:de.t})]),
       h("div", {class:"hint", style:"text-align:right"}, ["Airbnb fees ", h("b", {text:rs(st.fee)}), h("br"), "GST collected ", h("b", {text:rs(st.gst)})])
     ]));
+    // Profit after rent and running costs, from the costs sheet chosen in Settings.
+    var inView = view.dflat === "All" ? FLATS : [view.dflat], costs = {};
+    if (S.costs && !S.costs.error){
+      var ct = 0, cpl = 0, ck = 0, pct2 = 0, pvc = 0;
+      inView.forEach(function(f){ var c = monthCosts(y, m, f), q = monthCosts(py, pm, f); costs[f] = c; ct += c.total; cpl += c.planned; ck += c.check; pvc += q.total; });
+      var profit = st.earn - ct, pprofit = pv.earn - pvc, dp = delta(profit, pprofit);
+      var notes = [rs(ct) + " costs", st.earn > 0 && profit >= 0 ? Math.round(profit / st.earn * 100) + "% of earnings kept" : null, cpl > 0 ? rs(cpl) + " of it planned, not logged yet" : null,
+        ck ? plural(ck, "cost") + " still to check" : null].filter(Boolean).join(" · ");
+      k.appendChild(h("div", {class:"kpi wide", style:"border-color:var(--fg);box-shadow:inset 0 0 0 1px var(--fg)"}, [
+        h("div", {class:"k", text:"Profit, after rent and running costs"}), h("div", {class:"v", text:rs(profit)}),
+        h("div", {class:"d " + dp.c, text:dp.t}), h("div", {class:"d", text:notes})]));
+    } else {
+      k.appendChild(h("div", {class:"kpi wide"}, [h("div", {class:"k", text:"Profit"}),
+        h("div", {class:"d", style:"margin-top:6px", text: S.costs && S.costs.error ? "Couldn't read the costs sheet (" + S.costs.error + ")." : "Choose the sheet that holds your costs to see profit per flat."}),
+        h("button", {type:"button", class:"btn ghost", style:"margin-top:10px;padding:10px 14px;font-size:.9rem", text:"Costs in Settings", onclick:function(){ go("settings"); }})]));
+    }
     var dOcc = pv.days ? {t:(st.occ >= pv.occ ? "▲ " : "▼ ") + Math.abs(Math.round((st.occ - pv.occ)*100)) + " pts vs " + MNAME[pm-1], c: st.occ >= pv.occ ? "up" : "down"} : {t:"", c:""};
     var dAdr = delta(st.adr, pv.adr);
     var cards = [
       ["Occupancy", Math.round(st.occ*100) + "%", dOcc.t, dOcc.c],
-      ["Nights booked", String(st.nights), "of " + st.days * (view.dflat === "All" ? 2 : 1) + " available", ""],
+      ["Nights booked", String(st.nights), "of " + st.days * (view.dflat === "All" ? (FLATS.length || 1) : 1) + " available", ""],
       ["Avg nightly rate", rs(st.adr), "Excl. GST, before fees · " + dAdr.t, dAdr.c],
       ["Check-ins", String(st.bookings), st.cancelled ? plural(st.cancelled, "cancellation") : "No cancellations", ""],
       ["Lost to cancellations", rs(st.lost), st.lostN ? "From " + plural(st.lostN, "cancelled booking") + ", not in earnings" : (st.unentered ? plural(st.unentered, "cancellation") + " with no amount entered" : "None this month"), st.lost ? "down" : ""],
@@ -752,26 +1143,43 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
     cards.forEach(function(c){ k.appendChild(h("div", {class:"kpi"}, [h("div", {class:"k", text:c[0]}), h("div", {class:"v", text:c[1]}), h("div", {class:"d " + c[3], text:c[2]})])); });
 
     var sp = clear($("flatsplit"));
-    if (view.dflat === "All") FLATS.forEach(function(f){
-      var o = st.by[f], occ = o.nights / st.days;
-      sp.appendChild(h("div", {class:"flatcard"}, [
-        h("div", {class:"name"}, [h("span", {class:"dot" + (f === "Mogro" ? " mog" : "")}), f]),
+    inView.forEach(function(f){
+      var o = st.by[f] || {earn:0, nights:0}, occ = o.nights / st.days, col = flatColor(f), c = costs[f];
+      var kids = [
+        h("div", {class:"name"}, [h("span", {class:"dot", style:"background:" + col}), f]),
         h("div", {class:"rowkv"}, ["Earnings", h("b", {text:rs(o.earn)})]),
         h("div", {class:"rowkv"}, ["Occupancy", h("b", {text:Math.round(occ*100) + "% · " + o.nights + "/" + st.days + " nights"})]),
-        h("div", {class:"bar" + (f === "Mogro" ? " mog" : ""), role:"img", "aria-label":f + " occupancy " + Math.round(occ*100) + "%"}, [h("span", {style:"width:" + Math.min(100, occ*100) + "%"})])
-      ]));
+        h("div", {class:"bar", role:"img", "aria-label":f + " occupancy " + Math.round(occ*100) + "%"}, [h("span", {style:"background:" + col + ";width:" + Math.min(100, occ*100) + "%"})])
+      ];
+      if (c){
+        kids.push(h("hr", {class:"rule", style:"margin:4px 0"}));
+        c.lines.forEach(function(l){ kids.push(h("div", {class:"rowkv"}, [l.cat + (l.planned ? " (planned)" : l.shared ? " (shared)" : ""), h("b", {text:"−" + rs(l.amt)})])); });
+        if (!c.lines.length) kids.push(h("div", {class:"rowkv", text:"No costs logged this month"}));
+        kids.push(h("div", {class:"rowkv"}, ["Profit", h("b", {style:"font-weight:800;font-size:1.05rem", text:rs(o.earn - c.total)})]));
+        if (o.nights > 0 && c.total > 0){
+          var per = o.earn / o.nights, be = Math.ceil(c.total / per), pos = Math.min(100, be / st.days * 100);
+          kids.push(h("div", {class:"rowkv", style:"color:var(--fg)", text: be <= st.days ? "Covers its costs after " + plural(be, "night") : "Needs more than " + st.days + " nights to cover its costs"}));
+          kids.push(h("div", {role:"img", "aria-label":"Break-even at " + be + " nights; " + o.nights + " booked", style:"position:relative;height:6px;border-radius:999px;background:var(--line)"}, [
+            h("span", {style:"position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:" + col + ";width:" + Math.min(100, occ*100) + "%"}),
+            h("span", {style:"position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--fg);left:" + pos + "%"})]));
+          kids.push(h("div", {class:"rowkv", style:"font-size:.78rem"}, [h("span", {text:"0"}), h("span", {text:"break-even " + be}), h("span", {text:String(st.days)})]));
+        }
+      }
+      sp.appendChild(h("div", {class:"flatcard"}, kids));
     });
+    if (S.costs && !S.costs.error) sp.appendChild(h("p", {class:"hint", style:"margin:0;grid-column:1/-1", text:"Costs come from " + (S.costs.name || "your costs sheet") + (S.costs.book ? " (" + S.costs.book + " book)" : "") + ". A recurring cost with nothing logged that month counts at its planned amount. Costs with no flat are split equally."}));
     renderChart();
   }
 
   function renderChart(){
     var box = clear($("chart")), months = [];
     for (var i = 5; i >= 0; i--){ var mm = view.month.m - i, yy = view.month.y; while (mm < 1){ mm += 12; yy--; } months.push({y:yy, m:mm}); }
-    var data = months.map(function(o){ var st = monthStats(o.y, o.m, "All"); return {y:o.y, m:o.m, h:st.by.Hivado.earn, g:st.by.Mogro.earn, hn:st.by.Hivado.nights, gn:st.by.Mogro.nights}; });
-    var series = view.dflat === "All" ? ["Hivado","Mogro"] : [view.dflat];
+    var data = months.map(function(o){ var st = monthStats(o.y, o.m, "All"); return {y:o.y, m:o.m, by:st.by}; });
+    var series = view.dflat === "All" ? FLATS.slice() : [view.dflat];
     var lg = clear($("legend"));
-    series.forEach(function(f){ lg.appendChild(h("span", {}, [h("span", {class:"dot" + (f === "Mogro" ? " mog" : "")}), f])); });
-    var val = function(d, f){ return f === "Hivado" ? d.h : d.g; };
+    series.forEach(function(f){ lg.appendChild(h("span", {}, [h("span", {class:"dot", style:"background:" + flatColor(f)}), f])); });
+    var val = function(d, f){ return d.by[f] ? d.by[f].earn : 0; };
+    var nts = function(d, f){ return d.by[f] ? d.by[f].nights : 0; };
     var max = Math.max.apply(null, data.map(function(d){ return series.reduce(function(a, f){ return a + Math.max(0, val(d, f)); }, 0); })) || 1;
     var step = [5000,10000,20000,25000,50000,100000,200000].filter(function(x){ return max / x <= 4; })[0] || 250000;
     var top = Math.ceil(max / step) * step;
@@ -788,12 +1196,12 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
     var tip = h("div", {class:"tip", hidden:""}); box.appendChild(tip);
     data.forEach(function(d, i){
       var cx = L + slot * i + slot / 2, base = T + ph, sel = d.y === view.month.y && d.m === view.month.m;
-      var segs = series.map(function(f){ return {f:f, v:Math.max(0, val(d, f)), n: f === "Hivado" ? d.hn : d.gn}; }).filter(function(x){ return x.v > 0; });
+      var segs = series.map(function(f){ return {f:f, v:Math.max(0, val(d, f)), n:nts(d, f)}; }).filter(function(x){ return x.v > 0; });
       segs.forEach(function(sg, j){
         var hgt = sg.v / top * ph, gap = j > 0 ? 2 : 0, y0 = base - hgt;
         var isTop = j === segs.length - 1, r = isTop ? Math.min(4, hgt) : 0, x0 = cx - bw/2, hh = Math.max(0, hgt - gap);
         var dpath = "M" + x0 + "," + base + " V" + (y0 + r) + (r ? " Q" + x0 + "," + y0 + " " + (x0 + r) + "," + y0 + " H" + (x0 + bw - r) + " Q" + (x0 + bw) + "," + y0 + " " + (x0 + bw) + "," + (y0 + r) : " H" + (x0 + bw)) + " V" + base + " Z";
-        svg.appendChild(s("path", {d:dpath, class:sg.f === "Hivado" ? "seg-h" : "seg-m", opacity: sel ? 1 : 0.55}));
+        svg.appendChild(s("path", {d:dpath, style:"fill:" + flatColor(sg.f), opacity: sel ? 1 : 0.55}));
         base = y0 - gap; // next segment sits above a 2px surface gap
         void hh;
       });
@@ -807,7 +1215,7 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
       var show = function(){
         clear(tip); tip.hidden = false;
         tip.appendChild(h("div", {style:"font-weight:700;margin-bottom:2px", text:MFULL[d.m-1] + " " + d.y}));
-        series.forEach(function(f){ tip.appendChild(h("div", {text:f + ": " + rs(val(d, f)) + " · " + (f === "Hivado" ? d.hn : d.gn) + " nights"})); });
+        series.forEach(function(f){ tip.appendChild(h("div", {text:f + ": " + rs(val(d, f)) + " · " + nts(d, f) + " nights"})); });
         var rect = box.getBoundingClientRect(), sc = rect.width / W;
         var px = Math.min(Math.max(cx * sc, 90), rect.width - 90);
         tip.style.left = px + "px"; tip.style.top = (T * sc + 4) + "px";
@@ -822,7 +1230,7 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
     var tb = clear($("charttable"));
     var t = h("table", {}, [h("thead", {}, [h("tr", {}, [h("th", {text:"Month"})].concat(series.map(function(f){ return h("th", {text:f}); })).concat(series.length > 1 ? [h("th", {text:"Total"})] : []))])]);
     var body = h("tbody");
-    data.forEach(function(d){ var cells = series.map(function(f){ return h("td", {text:rs(val(d, f))}); }); if (series.length > 1) cells.push(h("td", {text:rs(d.h + d.g)})); body.appendChild(h("tr", {}, [h("td", {text:MNAME[d.m-1] + " " + d.y})].concat(cells))); });
+    data.forEach(function(d){ var cells = series.map(function(f){ return h("td", {text:rs(val(d, f))}); }); if (series.length > 1) cells.push(h("td", {text:rs(series.reduce(function(a, f){ return a + val(d, f); }, 0))})); body.appendChild(h("tr", {}, [h("td", {text:MNAME[d.m-1] + " " + d.y})].concat(cells))); });
     t.appendChild(body); tb.appendChild(t);
   }
 
@@ -833,7 +1241,7 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
     var sc = clear($("lseg"));
     segs.forEach(function(x){ sc.appendChild(h("button", {type:"button", class:"chip", "aria-pressed":String(view.seg === x[0]), text:x[1], onclick:function(){ view.seg = x[0]; renderList(); }})); });
     var fc = clear($("lflat"));
-    ["All"].concat(FLATS).forEach(function(f){ fc.appendChild(h("button", {type:"button", class:"chip", "aria-pressed":String(view.lflat === f), text: f === "All" ? "Both flats" : f, onclick:function(){ view.lflat = f; renderList(); }})); });
+    ["All"].concat(FLATS).forEach(function(f){ fc.appendChild(h("button", {type:"button", class:"chip", "aria-pressed":String(view.lflat === f), text: f === "All" ? allFlatsLabel() : f, onclick:function(){ view.lflat = f; renderList(); }})); });
     fc.appendChild(h("button", {type:"button", class:"chip", "aria-pressed":String(view.nophone), text:"No phone", onclick:function(){ view.nophone = !view.nophone; renderList(); }}));
 
     var q = view.q.trim().toLowerCase(), qd = q.replace(/\D/g, "");
@@ -866,6 +1274,24 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
   }
 
   // ---------- EDITOR (bottom sheet) ----------
+  // Other stays by the same guest: same phone number (last 10 digits) or the same full name.
+  function pastStays(b){
+    var d10 = (b.phone || "").replace(/\D/g, "").slice(-10), nm = (b.guest || "").trim().toLowerCase();
+    var hits = S.bookings.filter(function(o){
+      if (o.id === b.id || o.status === "Cancelled" || o.status === "Extra payment" || !o.ci) return false;
+      var od = (o.phone || "").replace(/\D/g, "").slice(-10);
+      return (d10.length >= 10 && od === d10) || (nm.length > 3 && nm.indexOf(" ") > 0 && (o.guest || "").trim().toLowerCase() === nm);
+    }).sort(function(x, y){ return x.ci < y.ci ? 1 : -1; });
+    if (!hits.length) return null;
+    var total = hits.reduce(function(a, o){ return a + keptOf(o); }, 0);
+    var box = h("div", {class:"past-stays"}, [h("b", {text:"Stayed before · " + plural(hits.length, "other stay") + " · " + rs(total)})]);
+    hits.slice(0, 5).forEach(function(o){
+      box.appendChild(h("div", {class:"rowkv", style:"display:flex;justify-content:space-between;gap:12px;font-size:.9rem"}, [
+        h("span", {text:pretty(o.ci) + " " + o.ci.slice(0,4) + " · " + (o.flat || "?") + " · " + plural(o.nights, "night")}), h("b", {text:rs(keptOf(o))})]));
+    });
+    if (hits.length > 5) box.appendChild(h("span", {class:"hint", text:"and " + (hits.length - 5) + " earlier"}));
+    return box;
+  }
   var lastFocus = null;
   function openEditor(b){
     if (window.BD_ACCESS === "viewer"){ toast("View only. Ask the sheet owner for Editor access to make changes."); return; }
@@ -900,6 +1326,7 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
     ]);
     var fields = h("div", {class:"formgrid"}, [
       ro,
+      pastStays(b),
       h("div", {class:"row2"}, [h("label", {for:"e-guest"}, ["Guest name", inp("e-guest", "text", b.guest, {autocomplete:"off"})]),
                                h("label", {for:"e-phone"}, ["Phone", inp("e-phone", "tel", b.phone, {inputmode:"tel", autocomplete:"off", placeholder:"+91 98xxx xxxxx"})])]),
       h("fieldset", {}, [h("legend", {text:"Flat"}), flatSeg]),
@@ -932,6 +1359,7 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
     form.addEventListener("submit", function(ev){
       ev.preventDefault();
       if (busy || !mcp) return;
+      if (S && S.offline) return say("bad", "You're offline. Saving waits until you are back online.");
       var flatEl = sheet.querySelector('input[name="e-flat"]:checked');
       var d = {flat:flatEl ? flatEl.value : b.flat, guest:f["e-guest"].value.trim(), phone:f["e-phone"].value.trim(),
                ci:f["e-ci"].value, co:f["e-co"].value, guests:f["e-guests"].value ? Number(f["e-guests"].value) : "",
@@ -1028,12 +1456,14 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
     if (amt > 0) el.appendChild(document.createTextNode(" · ₹" + inr.format(Math.round(amt / n)) + " a night"));
   }
   function collect(){
-    return {flat:document.querySelector('input[name="flat"]:checked').value, guest:$("guest").value.trim(), phone:$("phone").value.trim(),
+    var fe = document.querySelector('input[name="flat"]:checked');
+    return {flat:fe ? fe.value : "", guest:$("guest").value.trim(), phone:$("phone").value.trim(),
       ci:$("checkin").value, co:$("checkout").value, guests:$("guests").value ? Number($("guests").value) : "",
       amount:Number($("amount").value), gst:Number($("gst").value) || 0, paidon:$("paidon").value,
       mode:$("mode").value, upinote:$("upinote").value.trim(), notes:$("notes").value.trim()};
   }
   function validate(d){
+    if (!d.flat) return ["guest","Choose a flat."];
     if (!d.guest) return ["guest","Add the guest's name."];
     if (!d.ci || !d.co) return ["checkin","Add check-in and check-out dates."];
     if (isoToDays(d.co) <= isoToDays(d.ci)) return ["checkout","Check-out must be after check-in."];
@@ -1057,6 +1487,7 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
   function save(ev){
     ev.preventDefault();
     if (busy || !mcp) return;
+    if (S && S.offline){ showMsg("bad", ["You're offline. Saving waits until you are back online."]); return; }
     var d = collect(), bad = validate(d);
     if (bad){ showMsg("bad", [bad[1]]); $(bad[0]).focus(); return; }
     busy = true; $("save").disabled = true; $("save").textContent = "Checking…";
@@ -1113,11 +1544,29 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
     var v = current();
     VIEWS.forEach(function(x){ $("v-" + x).hidden = x !== v; });
     document.querySelectorAll(".tab").forEach(function(t){ if (t.getAttribute("data-v") === v) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current"); });
-    if (S){ if (v === "dashboard"){ renderToday(); renderAlerts(); renderKpis(); } if (v === "bookings") renderList(); }
+    if (S){ if (v === "dashboard") renderAll(); if (v === "bookings") renderList(); if (v === "new") renderNewFlats(); }
     if (v === "settings") renderSettings();
     window.scrollTo(0, 0);
   }
-  function renderAll(){ renderToday(); renderAlerts(); renderKpis(); renderList(); }
+  function renderNewFlats(){
+    var box = $("newflats"), keep = document.querySelector('input[name="flat"]:checked'), want = keep ? keep.value : "";
+    clear(box);
+    if (FLATS.indexOf(want) < 0) want = FLATS[0] || "";
+    box.style.gridTemplateColumns = "repeat(" + Math.min(Math.max(FLATS.length, 1), 3) + ",minmax(0,1fr))";
+    FLATS.forEach(function(f){
+      var r = h("input", {type:"radio", name:"flat", id:"flat-" + f, value:f}); if (f === want) r.checked = true;
+      box.appendChild(r); box.appendChild(h("label", {for:"flat-" + f}, [h("span", {class:"dot", style:"background:" + flatColor(f)}), f]));
+    });
+  }
+  function renderOffline(){
+    var n = $("offnote");
+    if (S && S.offline){
+      n.hidden = false;
+      n.textContent = (navigator.onLine === false ? "You're offline. " : "Couldn't reach the sheet. ") + "Showing what was saved on this phone on " +
+        S.at.toLocaleDateString("en-IN", {day:"numeric", month:"short"}) + " at " + S.at.toLocaleTimeString("en-IN", {hour:"numeric", minute:"2-digit"}) + ". You can't save changes until it is back.";
+    } else n.hidden = true;
+  }
+  function renderAll(){ renderOffline(); renderToday(); renderAlerts(); renderCalendar(); renderKpis(); renderWeekdays(); renderList(); renderNewFlats(); }
   function setSync(t, bad){ var el = $("sync"); el.textContent = t; el.className = "sync" + (bad ? " bad" : ""); }
   var lastSync = 0;
   function ago(){
@@ -1147,6 +1596,17 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
     $("s-version").textContent = "Booking Desk" + (i.version ? " " + i.version : "");
     $("s-msg").hidden = true;
     $("s-out").textContent = "Sign out"; outArmed = false;
+    var fl = clear($("s-flats"));
+    if (!FLATS.length) fl.appendChild(h("div", {class:"row"}, [h("span", {text:"Not read yet."})]));
+    FLATS.forEach(function(f){ fl.appendChild(h("div", {class:"row"}, [h("div", {style:"display:flex;align-items:center;gap:10px"}, [h("span", {class:"dot", style:"background:" + flatColor(f)}), h("b", {text:f})]),
+      h("span", {text: S && S.flatN ? plural(S.flatN[f] || 0, "booking") : ""})])); });
+    var cs = costSetting();
+    $("s-costs").textContent = cs && cs.name ? cs.name : "Not chosen";
+    $("s-costclear-row").hidden = !cs;
+    $("s-costpick").textContent = cs ? "Change" : "Choose";
+    var c = loadCache(), cache = $("s-cache");
+    cache.textContent = c ? new Date(c.raw.at || Date.now()).toLocaleDateString("en-IN", {day:"numeric", month:"short"}) + ", " + new Date(c.raw.at || Date.now()).toLocaleTimeString("en-IN", {hour:"numeric", minute:"2-digit"}) + " · " + plural((c.raw.b || []).length - 1, "booking") : "Nothing saved yet";
+    $("look-deorhi").checked = lsGet("bd_look") === "deorhi"; $("look-classic").checked = !$("look-deorhi").checked;
   }
   var outArmed = false;
   $("s-switch").addEventListener("click", function(){
@@ -1159,6 +1619,17 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
     BDApp.signOut();
   });
   $("s-change").addEventListener("click", function(){ if (window.BDApp) BDApp.changeSheet(); });
+  $("s-costpick").addEventListener("click", function(){
+    if (!window.BDApp || !BDApp.pickCostSheet){ toast("Update the app to choose a costs sheet."); return; }
+    BDApp.pickCostSheet().then(function(f){
+      if (!f || !f.id) return;
+      lsSet("bd_costs", JSON.stringify({id:f.id, name:f.name || ""})); toast("Reading costs from " + (f.name || "that sheet")); renderSettings(); reload();
+    }).catch(function(e){ $("s-msg").hidden = false; $("s-msg").textContent = (e && e.message) || "Couldn't open the picker."; });
+  });
+  $("s-costclear").addEventListener("click", function(){ lsSet("bd_costs", null); renderSettings(); reload(); });
+  ["look-classic","look-deorhi"].forEach(function(id){ $(id).addEventListener("change", function(){
+    var on = $("look-deorhi").checked; lsSet("bd_look", on ? "deorhi" : "classic"); document.documentElement.classList.toggle("deorhi", on); if (S && current() === "dashboard") renderChart();
+  }); });
 
   // ---------- pull to refresh, and refresh when the app comes back ----------
   var ptr = h("div", {class:"ptr", "aria-hidden":"true", text:"Pull to refresh"}); document.body.appendChild(ptr);
@@ -1188,9 +1659,17 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
     if (!mcp) return Promise.resolve();
     $("refresh").classList.add("spin");
     return readSheet().then(function(s){
-      S = s; renderAll(); $("save").disabled = false;
+      S = s; renderAll(); $("save").disabled = false; if (current() === "settings") renderSettings();
       lastSync = Date.now(); ago();
     }).catch(function(e){
+      var c = loadCache();
+      if (c){
+        try {
+          S = parseRaw(c.raw); S.offline = true; renderAll(); $("save").disabled = true;
+          setSync(navigator.onLine === false ? "Offline" : "Not reached", true);
+          return;
+        } catch (e2) {}
+      }
       setSync("Not loaded", true);
       var err = h("p", {class:"note bad", text:errText(e)});
       clear($("todaylist")).appendChild(err);
@@ -1199,6 +1678,7 @@ nav.tabs.two .in{grid-template-columns:repeat(2,1fr)}
   }
 
   window.addEventListener("hashchange", show);
+  window.addEventListener("online", function(){ if (mcp && !busy) reload(); });
   var rz = null; window.addEventListener("resize", function(){ clearTimeout(rz); rz = setTimeout(function(){ if (S && current() === "dashboard") renderChart(); }, 150); });
   $("refresh").addEventListener("click", function(){ reload(); });
   $("mprev").addEventListener("click", function(){ var m = view.month.m - 1, y = view.month.y; if (m < 1){ m = 12; y--; } view.month = {y:y, m:m}; if (S) renderKpis(); });
